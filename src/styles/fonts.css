@@ -1,0 +1,5 @@
+/* TeX Gyre Adventor — police des titres (licence GUST, voir fonts/LICENCE-TeX-Gyre-Adventor.txt) */
+@font-face { font-family: 'TeX Gyre Adventor'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/texgyreadventor-regular.woff2') format('woff2'); }
+@font-face { font-family: 'TeX Gyre Adventor'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/texgyreadventor-bold.woff2') format('woff2'); }
+@font-face { font-family: 'TeX Gyre Adventor'; font-style: italic; font-weight: 400; font-display: swap; src: url('../fonts/texgyreadventor-italic.woff2') format('woff2'); }
+@font-face { font-family: 'TeX Gyre Adventor'; font-style: italic; font-weight: 700; font-display: swap; src: url('../fonts/texgyreadventor-bolditalic.woff2') format('woff2'); }

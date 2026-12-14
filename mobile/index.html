@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Scribis</title>
+  </head>
+  <body>
+    <header id="topbar">
+      <button id="btn-menu" class="icon-btn" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <button id="title-wrap" aria-label="Renommer">
+        <span id="doc-title">Sans titre</span>
+        <span id="save-state"></span>
+      </button>
+      <button id="btn-find" class="icon-btn" aria-label="Rechercher">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
+      </button>
+    </header>
+
+    <div id="findbar" hidden>
+      <div class="fb-row">
+        <input id="find-input" type="search" placeholder="Rechercher" spellcheck="false" enterkeyhint="search" />
+        <span id="find-count"></span>
+        <button id="find-prev" aria-label="Précédent">↑</button>
+        <button id="find-next" aria-label="Suivant">↓</button>
+        <button id="find-close" aria-label="Fermer">✕</button>
+      </div>
+      <div class="fb-row">
+        <button id="find-case" class="fb-toggle" aria-label="Respecter la casse">Aa</button>
+        <button id="find-regex" class="fb-toggle" aria-label="Expression régulière">.*</button>
+        <button id="find-toggle-replace" class="fb-toggle">Remplacer…</button>
+      </div>
+      <div class="fb-row" id="replace-row" hidden>
+        <input id="replace-input" type="text" placeholder="Remplacer par" spellcheck="false" />
+        <button id="replace-one">Un</button>
+        <button id="replace-all">Tout</button>
+      </div>
+    </div>
+
+    <div id="tabbar" hidden></div>
+    <main id="scroller">
+      <div id="editor"></div>
+      <div id="source" hidden></div>
+    </main>
+
+    <nav id="toolbar" aria-label="Mise en forme"></nav>
+
+    <div id="scrim" hidden></div>
+    <aside id="drawer" aria-hidden="true">
+      <div class="dr-brand">
+        <img src="../src/assets/logo.png" alt="" /><span>Scribis</span>
+        <button id="dr-sync" class="dr-sync" hidden></button>
+        <button id="dr-settings" class="dr-ico" aria-label="Paramètres"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      </div>
+      <div class="dr-tabs">
+        <button class="dr-tab" data-tab="files">Fichiers</button>
+        <button class="dr-tab" data-tab="outline">Plan</button>
+      </div>
+      <div class="sb-search">
+        <input id="sb-search-input" type="text" placeholder="Chercher dans la note" spellcheck="false" autocomplete="off" />
+        <button id="sb-search-clear" class="sb-search-clear" title="Effacer" hidden>✕</button>
+        <button id="sb-search-scope" class="sb-search-scope" title="Chercher dans tout le dossier"></button>
+      </div>
+      <div class="dr-panel" id="panel-search"><div id="search-results"></div></div>
+      <div class="dr-panel" id="panel-files">
+        <div class="dr-folder">
+          <span id="folder-name"></span>
+          <button id="dr-add" class="dr-ico" aria-label="Nouvelle note ou nouveau dossier"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button id="dr-refresh" class="dr-ico" aria-label="Actualiser"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+        </div>
+        <div id="file-tree"></div>
+      </div>
+      <div class="dr-panel" id="panel-outline"><nav id="outline"></nav></div>
+      <div class="dr-buttons">
+        <button id="btn-paste" class="dr-new ghost" hidden>Coller</button>
+      </div>
+    </aside>
+
+    <div id="scrim-right" hidden></div>
+    <aside id="side-panel" aria-hidden="true"><div class="sp-body"></div></aside>
+    <div id="edge-grip" aria-hidden="true"></div>
+
+    <section id="home" hidden>
+      <div class="home-card">
+        <div class="home-brand"><img src="../src/assets/logo.png" alt="" /><span>Scribis</span></div>
+        <button id="home-new" class="btn-primary home-new">+ Nouvelle note</button>
+        <button id="home-open" class="btn-ghost home-open">Ouvrir un fichier…</button>
+        <h3>Récents</h3>
+        <div id="home-list"></div>
+        <p id="home-version" class="home-version"></p>
+      </div>
+    </section>
+
+    <div id="sheet" hidden><div class="sheet-card"></div></div>
+    <div id="modal" hidden><div class="modal-card"><button class="modal-close" aria-label="Fermer">✕</button><div class="modal-body"></div></div></div>
+    <div id="toast" hidden></div>
+
+    <script type="module" src="./mobile.js"></script>
+  </body>
+</html>

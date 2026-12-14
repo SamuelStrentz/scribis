@@ -1,0 +1,57 @@
+/* ---------- Pense-bêtes ---------- */
+.notes-layer { position: absolute; top: 14px; right: 18px; width: 196px; display: flex; flex-direction: column; gap: 12px; z-index: 5; pointer-events: none; max-height: calc(100% - 28px); overflow: visible; }
+.notes-layer.touch { width: 150px; right: 10px; top: 10px; gap: 10px; }
+.sticky { --n-bg: #fff3a6; --n-ink: #5b4a00; position: relative; pointer-events: auto; background: var(--n-bg); color: var(--n-ink); border-radius: 6px; padding: 14px 14px 12px; font: 13px/1.45 var(--font-text, sans-serif); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 8px 20px -8px rgba(0, 0, 0, 0.28); transform: rotate(-0.6deg); transition: transform 0.2s ease, box-shadow 0.2s ease; cursor: default; }
+.sticky:nth-child(even) { transform: rotate(0.7deg); }
+.sticky:hover { transform: rotate(0) translateY(-2px); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08), 0 14px 26px -10px rgba(0, 0, 0, 0.32); }
+.sticky::before { content: ''; position: absolute; top: -6px; left: 50%; width: 46px; height: 13px; margin-left: -23px; background: color-mix(in srgb, #fff, transparent 45%); border-radius: 2px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.note-jaune { --n-bg: #fff3a6; --n-ink: #5b4a00; }
+.note-rose { --n-bg: #ffd6e1; --n-ink: #6b1f37; }
+.note-vert { --n-bg: #d4f3cf; --n-ink: #1f5a24; }
+.note-bleu { --n-bg: #d3e8ff; --n-ink: #173f6e; }
+.note-violet { --n-bg: #e6dcff; --n-ink: #3d2a78; }
+[data-theme='dark'] .sticky { --n-ink: #2a2a2a; }
+.st-text { white-space: pre-wrap; word-wrap: break-word; max-height: 260px; overflow: auto; scrollbar-width: thin; }
+.sticky .st-eye, .sticky .st-del { position: absolute; top: 4px; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--n-ink); background: color-mix(in srgb, #fff, transparent 35%); opacity: 0; transform: scale(0.7); transition: opacity 0.18s, transform 0.18s; }
+.sticky .st-eye { left: 4px; }
+.sticky .st-del { right: 4px; }
+.sticky:hover .st-eye, .sticky:hover .st-del, .sticky.show-tools .st-eye, .sticky.show-tools .st-del { opacity: 0.9; transform: scale(1); }
+.sticky .st-eye:hover, .sticky .st-del:hover { opacity: 1; background: #fff; }
+.sticky.landed { animation: note-land 0.35s cubic-bezier(.2,.9,.3,1.4); }
+.sticky.leaving { animation: note-leave 0.22s ease forwards; }
+@keyframes note-land { 0% { transform: scale(0.96); } 60% { transform: scale(1.03) rotate(-1deg); } 100% { transform: rotate(-0.6deg); } }
+@keyframes note-leave { to { opacity: 0; transform: scale(0.85) translateX(20px); } }
+.sticky-ghost { position: fixed; z-index: 90; margin: 0; pointer-events: none; transition: transform 0.46s cubic-bezier(.5,0,.3,1), border-radius 0.46s, opacity 0.46s; overflow: hidden; }
+.sticky-ghost > * { opacity: 0; transition: opacity 0.15s; }
+
+/* Bulles : à moitié cachées sous la barre du haut, à droite */
+.notes-bubbles { position: absolute; top: 0; right: 22px; height: 0; z-index: 4; display: flex; flex-direction: row-reverse; gap: 0; cursor: pointer; }
+.notes-bubbles.empty { visibility: hidden; }
+.note-bubble { width: 22px; height: 22px; margin-left: -7px; border-radius: 50%; background: var(--n-bg); border: 2px solid var(--bg); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); transform: translateY(-9px); transition: transform 0.25s cubic-bezier(.2,.9,.3,1.4); position: relative; }
+.notes-bubbles:hover .note-bubble { transform: translateY(-3px); }
+.notes-bubbles:hover .note-bubble:nth-child(2) { transform: translateY(-3px) translateX(-4px); }
+.notes-bubbles:hover .note-bubble:nth-child(3) { transform: translateY(-3px) translateX(-8px); }
+.note-bubble[data-more]::after { content: attr(data-more); position: absolute; left: 50%; top: 20px; transform: translateX(-50%); font: 600 9.5px/1 var(--font-text, sans-serif); color: var(--text-soft); white-space: nowrap; }
+.note-bubble.pop { animation: bubble-pop 0.42s cubic-bezier(.2,.9,.3,1.6); }
+@keyframes bubble-pop { 0% { transform: translateY(-9px) scale(0.3); } 70% { transform: translateY(-9px) scale(1.25); } 100% { transform: translateY(-9px) scale(1); } }
+
+/* Fenêtre de saisie, fond flouté */
+.note-compose { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg, #fff), transparent 55%); backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); opacity: 0; transition: opacity 0.22s ease, backdrop-filter 0.22s ease; }
+.note-compose.in { opacity: 1; backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
+.note-compose.out { opacity: 0; }
+.note-compose.flying { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; transition: background 0.4s, backdrop-filter 0.4s; }
+.note-compose .nc-card { width: min(360px, 88vw); padding: 22px 18px 12px; transform: scale(0.92) rotate(-1deg); transition: transform 0.26s cubic-bezier(.2,.9,.3,1.3); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1), 0 30px 60px -20px rgba(0, 0, 0, 0.45); }
+.note-compose.in .nc-card { transform: none; }
+.note-compose.flying .nc-card > * { opacity: 0; transition: opacity 0.18s; }
+.nc-card textarea { width: 100%; min-height: 150px; resize: vertical; border: 0; outline: 0; background: transparent; color: var(--n-ink); font: 15px/1.5 var(--font-text, sans-serif); padding: 0; }
+.nc-card textarea::placeholder { color: color-mix(in srgb, var(--n-ink), transparent 50%); }
+.nc-colors { display: flex; gap: 6px; margin-bottom: 10px; }
+.nc-colors button { width: 16px; height: 16px; border-radius: 50%; background: var(--n-bg); border: 1.5px solid color-mix(in srgb, var(--n-ink), transparent 70%); transition: transform 0.15s; }
+.nc-colors button.on { transform: scale(1.25); border-color: var(--n-ink); }
+.nc-card .nc-colors button { --n-ink: #555; }
+.nc-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.nc-actions button { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--n-ink); background: color-mix(in srgb, #fff, transparent 45%); transition: background 0.15s, transform 0.15s; }
+.nc-actions button:hover { background: #fff; transform: scale(1.06); }
+.nc-actions .nc-ok { background: var(--n-ink); color: var(--n-bg); }
+.nc-actions .nc-ok:hover { background: var(--n-ink); filter: brightness(1.2); }
+@media print { .notes-layer, .notes-bubbles { display: none; } }

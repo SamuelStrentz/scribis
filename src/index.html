@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Scribis</title>
+  </head>
+  <body>
+    <nav id="menubar" class="no-print"></nav>
+    <div id="app">
+      <aside id="sidebar">
+        <div class="sb-tabs">
+          <button class="sb-tab" data-tab="files" title="Fichiers (Ctrl+Maj+2)">Fichiers</button>
+          <button class="sb-tab" data-tab="outline" title="Plan (Ctrl+Maj+1)">Plan</button>
+        </div>
+        <div class="sb-search">
+          <input id="sb-search-input" type="text" placeholder="Chercher dans la note" spellcheck="false" autocomplete="off" />
+          <button id="sb-search-clear" class="sb-search-clear" title="Effacer" hidden>✕</button>
+          <button id="sb-search-scope" class="sb-search-scope" title="Chercher dans tout le dossier"></button>
+        </div>
+        <div class="sb-panel" id="panel-search"><div id="search-results"></div></div>
+        <div class="sb-panel" id="panel-files">
+          <div class="sb-folder-head">
+            <span id="folder-name">Aucun dossier</span>
+            <span class="sb-actions">
+              <button id="btn-new-in-folder" title="Nouveau fichier dans ce dossier">+</button>
+              <button id="btn-refresh" title="Actualiser">⟳</button>
+              <button id="btn-open-folder" title="Ouvrir un dossier (Ctrl+Maj+O)">…</button>
+            </span>
+          </div>
+          <div id="file-tree"></div>
+        </div>
+        <div class="sb-panel" id="panel-outline">
+          <nav id="outline"></nav>
+        </div>
+        <div class="sb-brand"><img src="./assets/logo.png" alt="" /><span>Scribis</span>
+          <button id="btn-settings" class="gear" title="Paramètres (Ctrl+,)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <div id="sidebar-resizer"></div>
+      </aside>
+
+      <main id="main">
+        <div id="tabbar">
+          <div id="tabstrip"></div>
+          <div class="tab-tools">
+            <button id="tt-note" title="Nouveau pense-bête (Ctrl+Maj+N)"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M2.5 2.5h11v7l-4 4h-7z"/><path d="M13.5 9.5h-4v4"/></svg></button>
+            <button id="tt-split" title="Écran partagé : deux documents côte à côte (Ctrl+Alt+S)"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.5" y="2.5" width="13" height="11" rx="1.6"/><path d="M8 2.5v11"/></svg></button>
+            <button id="tt-info" title="Historique des versions"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.9v.1"/></svg></button>
+            <button id="tt-width" title="Largeur de la page"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3v10M14 3v10M4.5 8h7M6 6.2L4.3 8 6 9.8M10 6.2l1.7 1.8L10 9.8"/></svg></button>
+          </div>
+        </div>
+        <div id="findbar" hidden>
+          <div class="fb-row">
+            <input id="find-input" type="text" placeholder="Rechercher" spellcheck="false" />
+            <span id="find-count"></span>
+            <button id="find-case" class="fb-toggle" title="Respecter la casse">Aa</button>
+            <button id="find-regex" class="fb-toggle" title="Expression régulière">.*</button>
+            <button id="find-prev" title="Précédent (Maj+Entrée)">↑</button>
+            <button id="find-next" title="Suivant (Entrée)">↓</button>
+            <button id="find-close" title="Fermer (Échap)">✕</button>
+          </div>
+          <div class="fb-row" id="replace-row" hidden>
+            <input id="replace-input" type="text" placeholder="Remplacer par" spellcheck="false" />
+            <button id="replace-one">Remplacer</button>
+            <button id="replace-all">Tout</button>
+          </div>
+        </div>
+
+        <aside id="history" aria-hidden="true">
+          <div class="hp-head"><h3>Historique des versions</h3><button class="hp-close" title="Fermer">✕</button></div>
+          <div class="hp-doc"></div>
+          <div class="hp-list"></div>
+          <div class="hp-preview" hidden>
+            <div class="hp-bar"><span class="hp-when"></span><button class="btn-primary hp-restore">Restaurer cette version</button></div>
+            <article class="md-export hp-content"></article>
+          </div>
+        </aside>
+        <div id="panes">
+          <div class="pane active" data-pane="0">
+            <div id="scroller" class="scroller" data-role="scroller">
+              <div id="page-header" data-role="page-header" class="page-hf" hidden title="Modifier l’en-tête (Mise en page)"></div>
+              <div id="editor" data-role="editor"></div>
+              <div id="page-footer" data-role="page-footer" class="page-hf" hidden title="Modifier le pied de page (Mise en page)"></div>
+              <div id="source" data-role="source" hidden></div>
+            </div>
+          </div>
+          <div class="pane" data-pane="1" hidden>
+            <div id="scroller2" class="scroller" data-role="scroller">
+              <div id="page-header2" data-role="page-header" class="page-hf" hidden title="Modifier l’en-tête (Mise en page)"></div>
+              <div id="editor2" data-role="editor"></div>
+              <div id="page-footer2" data-role="page-footer" class="page-hf" hidden title="Modifier le pied de page (Mise en page)"></div>
+              <div id="source2" data-role="source" hidden></div>
+            </div>
+            <button class="pane-close" title="Fermer ce volet">✕</button>
+          </div>
+        </div>
+
+        <footer id="statusbar">
+          <div class="st-left">
+            <button id="st-sidebar" title="Barre latérale (Ctrl+Maj+L)">☰</button>
+            <button id="st-source" title="Mode source (Ctrl+/)">&lt;/&gt;</button>
+            <button id="st-scan" title="Scanner du texte à l’écran (Ctrl+Maj+J)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9.5h8M8 12h8M8 14.5h5"/></svg></button>
+            <span id="st-file"></span>
+          </div>
+          <div class="st-right">
+            <button id="st-sync" class="st-sync" hidden></button>
+            <span id="st-mode"></span>
+            <span id="st-count"></span>
+            <span id="st-save" class="save-dot" title="Tout est enregistré"></span>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <div id="home" hidden>
+      <div class="home-card">
+        <div class="home-brand"><img src="./assets/logo.png" alt="" /><span>Scribis</span></div>
+        <div class="home-actions">
+          <button id="home-new" class="btn-primary">Nouveau document</button>
+          <button id="home-open" class="btn-ghost">Ouvrir un fichier…</button>
+          <button id="home-folder" class="btn-ghost">Ouvrir un dossier…</button>
+        </div>
+        <button id="home-back" class="home-back" hidden></button>
+        <h3>Récents</h3>
+        <div id="home-list"></div>
+        <p id="home-version" class="home-version"></p>
+      </div>
+    </div>
+    <div id="settings" hidden>
+      <div class="set-card" role="dialog" aria-label="Paramètres">
+        <button class="modal-close set-close" title="Fermer">✕</button>
+        <h2>Paramètres</h2>
+        <section><h3>Langue</h3>
+          <div class="seg no-i18n" data-key="lang"><button data-v="fr">Français</button><button data-v="en">English</button><button data-v="ja">日本語</button></div>
+        </section>
+        <section><h3>Thème</h3>
+          <div class="seg" data-key="theme"><button data-v="system">Suivre Windows</button><button data-v="light">Clair</button><button data-v="dark">Sombre</button><button data-v="mono">Monochrome</button></div>
+        </section>
+        <section><h3>Largeur de la page</h3>
+          <div class="seg" data-key="pageWidth"><button data-v="0">Étroite</button><button data-v="1">Normale</button><button data-v="2">Large</button><button data-v="3">Très large</button><button data-v="4">Toute la largeur</button></div>
+        </section>
+        <section><h3>Édition</h3>
+          <label class="set-check"><input type="checkbox" data-key="autosave" /><span>Enregistrement automatique</span></label>
+          <label class="set-check"><input type="checkbox" data-key="toolbar" /><span>Barre de mise en forme flottante</span></label>
+          <label class="set-check"><input type="checkbox" data-key="titleLink" /><span>Le nom du fichier suit le titre principal (H1), et inversement</span></label>
+        </section>
+        <section><h3>Espace privé</h3>
+          <div class="set-row"><span id="set-vault-state"></span><button id="set-vault" class="btn-ghost"></button></div>
+        </section>
+        <section><h3>Synchronisation GitHub</h3>
+          <p class="set-help">Vos notes sont copiées dans un dépôt GitHub privé : chaque appareil relié envoie ses modifications et récupère celles des autres. Les notes de l’espace Privé partent chiffrées.</p>
+          <label class="set-field"><span>Dépôt privé</span><input id="sync-repo" type="text" placeholder="compte/scribis-notes" spellcheck="false" autocomplete="off" /></label>
+          <label class="set-field"><span>Jeton d’accès</span><input id="sync-token" type="password" placeholder="github_pat_…" spellcheck="false" autocomplete="off" /></label>
+          <label class="set-field"><span>Nom de cet appareil</span><input id="sync-device" type="text" spellcheck="false" /></label>
+          <div class="set-scopes"><span>Espaces synchronisés</span>
+            <label class="set-check"><input type="checkbox" data-scope="public" checked /><span>Public</span></label>
+            <label class="set-check"><input type="checkbox" data-scope="prive" checked /><span>Privé (chiffré)</span></label>
+            <label class="set-check"><input type="checkbox" data-scope="partage" checked /><span>Partagé</span></label>
+          </div>
+          <div class="set-row"><span id="sync-state" class="set-faint"></span><span class="set-btns"><button id="sync-off" class="btn-ghost" hidden>Désactiver</button><button id="sync-now" class="btn-ghost" hidden>Synchroniser</button><button id="sync-on" class="btn-primary">Activer</button></span></div>
+          <details class="set-details"><summary>Comment créer le dépôt et le jeton ?</summary>
+            <ol>
+              <li>Sur github.com : bouton <b>+</b> → <b>New repository</b>, nom <code>scribis-notes</code>, cocher <b>Private</b>, puis <b>Create repository</b>.</li>
+              <li>Photo de profil → <b>Settings</b> → <b>Developer settings</b> → <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b>.</li>
+              <li>Nom : <code>Scribis</code>. Expiration : la plus longue proposée (il suffira d’en recréer un à l’échéance).</li>
+              <li><b>Repository access</b> : <b>Only select repositories</b> → <code>scribis-notes</code>.</li>
+              <li><b>Permissions</b> → <b>Repository permissions</b> → <b>Contents</b> : <b>Read and write</b>.</li>
+              <li><b>Generate token</b>, copier le jeton (<code>github_pat_…</code>) et le coller ici. Gardez-le aussi dans votre gestionnaire de mots de passe pour les autres appareils.</li>
+            </ol>
+          </details>
+        </section>
+        <section><h3>Journal</h3>
+          <label class="set-check"><input type="checkbox" data-key="logDetailed" /><span>Journal détaillé (pour le dépannage)</span></label>
+          <div class="set-row"><span class="set-faint" id="set-logs-path"></span><button id="set-logs" class="btn-ghost">Ouvrir le dossier des journaux</button></div>
+        </section>
+        <p class="set-version" id="set-version"></p>
+      </div>
+    </div>
+    <div id="ctxmenu" hidden></div>
+    <div id="toast" hidden></div>
+    <div id="modal" hidden><div class="modal-card"><button class="modal-close">✕</button><div class="modal-body"></div></div></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

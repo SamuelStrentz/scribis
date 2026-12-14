@@ -1,0 +1,17 @@
+{
+  "appId": "perso.scribis",
+  "appName": "Scribis",
+  "webDir": "dist-mobile",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    },
+    "Keyboard": {
+      "resizeOnFullScreen": true
+    }
+  }
+}

@@ -1,0 +1,434 @@
+/*
+ * Mise en page du document — FIGÉE.
+ * Tout est réglé ici une fois pour toutes : l'utilisateur n'a rien à configurer.
+ * Les mêmes règles servent à l'éditeur (:is(#editor, #editor2) .ProseMirror) et aux exports (.md-export).
+ *
+ * Principes :
+ *  - corps 16 px, interligne 1,7, ligne d'environ 70 caractères (46rem) ;
+ *  - titres en TeX Gyre Adventor (géométrique, façon Century Gothic), texte en Inter ;
+ *  - échelle de titres ~1,25 (2 / 1,5 / 1,25 / 1,06 / 0,9 / 0,9 em) ;
+ *  - l'espace AVANT un titre est toujours plus grand que l'espace APRÈS :
+ *    le titre « appartient » visuellement au texte qui le suit ;
+ *  - un seul pas d'espacement entre blocs (--space-block = 1em) ;
+ *  - le code est 1,5 pt plus petit que le texte, indentation à 4 espaces.
+ */
+
+:root {
+  --font-title: 'TeX Gyre Adventor', 'Century Gothic', 'Inter Variable', sans-serif;
+  --font-text: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-code: 'JetBrains Mono Variable', 'Cascadia Code', Consolas, monospace;
+  --fs: 16px;
+  --lh: 1.7;
+  --measure: 46rem;
+  --space-block: 1em;
+
+  --bg: #ffffff;
+  --text: #1f2328;
+  --text-soft: #4b5563;
+  --text-faint: #8a919c;
+  --border: #e3e6ea;
+  --border-strong: #cdd2d8;
+  --surface: #f6f7f9;
+  --surface-2: #eef0f3;
+  --accent: #2563c9;
+  --accent-soft: rgba(37, 99, 201, 0.12);
+  --code-inline: #b42356;
+  --mark: rgba(255, 200, 0, 0.45);
+  --quote-bg: #f5f6f8;
+}
+
+[data-theme='dark'] {
+  --bg: #1c1e22;
+  --text: #d9dce1;
+  --text-soft: #a5abb5;
+  --text-faint: #6e7581;
+  --border: #30343b;
+  --border-strong: #3d424a;
+  --surface: #23262b;
+  --surface-2: #2a2e34;
+  --accent: #6ea8ff;
+  --accent-soft: rgba(110, 168, 255, 0.16);
+  --code-inline: #f38ba8;
+  --mark: rgba(255, 200, 0, 0.3);
+  --quote-bg: #22252a;
+}
+
+/* ---------- Corps ---------- */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) {
+  font-family: var(--font-text);
+  font-size: var(--fs);
+  line-height: var(--lh);
+  color: var(--text);
+  font-feature-settings: 'cv11', 'ss01';
+  font-variant-numeric: proportional-nums;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  hyphens: manual;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) > :first-child { margin-top: 0 !important; }
+
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) p {
+  font-size: 1em;
+  line-height: var(--lh);
+  margin: 0 0 var(--space-block);
+  padding: 0;
+}
+
+/* ---------- Titres ---------- */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-title);
+  color: var(--doc-accent, var(--text));
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  padding: 0;
+  scroll-margin-top: 24px;
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) h1 {
+  font-size: 2em;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  margin: 1.5em 0 0.55em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--border);
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) h2 {
+  font-size: 1.5em;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin: 1.6em 0 0.55em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--border);
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) h3 {
+  font-size: 1.25em;
+  line-height: 1.4;
+  margin: 1.55em 0 0.5em;
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) h4 {
+  font-size: 1.06em;
+  line-height: 1.5;
+  margin: 1.5em 0 0.45em;
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) h5 {
+  font-size: 0.9em;
+  line-height: 1.5;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 1.6em 0 0.5em;
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) h6 {
+  font-size: 0.9em;
+  line-height: 1.5;
+  color: var(--doc-accent, var(--text-soft));
+  margin: 1.5em 0 0.45em;
+}
+/* Titre suivi d'un sous-titre : on resserre. */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) :is(h1, h2, h3, h4, h5, h6) + :is(h2, h3, h4, h5, h6) { margin-top: 0.6em; }
+
+/* ---------- Emphases, liens ---------- */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) strong { font-weight: 680; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) em { font-style: italic; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) del { color: var(--text-faint); }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: color-mix(in srgb, var(--accent), transparent 55%);
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) mark { background: var(--mark); color: inherit; padding: 0 0.1em; border-radius: 2px; }
+
+/* ---------- Code en ligne ---------- */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) :not(pre) > code {
+  font-family: var(--font-code);
+  font-size: 0.86em;
+  line-height: 1;
+  color: var(--code-inline);
+  background: var(--surface-2);
+  padding: 0.16em 0.38em;
+  border-radius: 4px;
+  display: inline;
+  font-variant-ligatures: none;
+}
+
+/* ---------- Blocs de code ---------- */
+.md-export pre,
+:is(#editor, #editor2) .ProseMirror .milkdown-code-block {
+  font-family: var(--font-code);
+  font-size: 0.86em;
+  line-height: 1.6;
+  tab-size: 4;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0 0 var(--space-block);
+}
+.md-export pre {
+  padding: 14px 18px;
+  overflow-x: auto;
+  white-space: pre;
+}
+.md-export pre code { font-variant-ligatures: none; font-family: inherit; font-size: 1em; color: var(--text); background: none; padding: 0; }
+
+/* ---------- Citations ---------- */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote {
+  position: relative;
+  margin: 0 0 var(--space-block);
+  padding: 0.7em 1.1em;
+  font-size: 0.96em;
+  font-style: italic;
+  color: color-mix(in srgb, var(--text), var(--text-soft) 55%);
+  background: var(--quote-bg);
+  border-radius: 0 6px 6px 0;
+  border-left: 3px solid var(--doc-accent, var(--border-strong));
+  box-sizing: border-box;
+}
+:is(#editor, #editor2) .ProseMirror blockquote::before { display: none; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote > :last-child { margin-bottom: 0; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote p { line-height: 1.65; }
+
+/* ---------- Listes ---------- */
+.md-export :is(ul, ol) { margin: 0 0 var(--space-block); padding-left: 1.6em; }
+.md-export li { margin: 0.25em 0; }
+.md-export li > p { margin: 0 0 0.4em; }
+.md-export li > :is(ul, ol) { margin: 0.25em 0 0.25em; }
+.md-export li::marker { color: var(--text-faint); }
+.md-export ul.contains-task-list, .md-export li:has(> input[type='checkbox']) { list-style: none; }
+.md-export li > input[type='checkbox'] { margin: 0 0.5em 0 -1.4em; vertical-align: -0.1em; accent-color: var(--accent); }
+
+:is(#editor, #editor2) .ProseMirror :is(ul, ol) { margin: 0 0 var(--space-block); padding: 0; }
+:is(#editor, #editor2) .ProseMirror li :is(ul, ol) { margin: 0.1em 0 0; }
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block li { gap: 6px; }
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block > .list-item { margin: 0.18em 0; }
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block li .label-wrapper {
+  height: calc(var(--lh) * 1em);
+  width: 1.4em;
+  color: var(--text-faint);
+}
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block li .label-wrapper .label {
+  height: auto;
+  padding: 0;
+  width: auto;
+  line-height: var(--lh);
+  font-variant-numeric: tabular-nums;
+}
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block li .label-wrapper svg { fill: var(--text-faint); }
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block li .label-wrapper .checked svg { fill: var(--accent); }
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block .content-dom > p { margin: 0 0 0.4em; }
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block .content-dom > p:last-child { margin-bottom: 0; }
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block .content-dom > :is(ul, ol) { margin: 0.18em 0 0; }
+/* Tâche cochée : texte légèrement atténué */
+:is(#editor, #editor2) .ProseMirror .list-item:has(> .label-wrapper .label.checked) > .children > .content-dom > p,
+.md-export li:has(> input[type='checkbox']:checked) { color: var(--text-faint); transition: color 0.15s; }
+
+/* ---------- Tableaux ---------- */
+/* Pleine largeur, toujours. Largeurs automatiques tant qu'on n'a pas redimensionné. */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) table {
+  border-collapse: collapse;
+  font-size: 0.94em;
+  line-height: 1.55;
+  margin: 0 0 var(--space-block);
+  width: 100%;
+  table-layout: auto;
+}
+:is(#editor, #editor2) .ProseMirror table.tbl-fixed { table-layout: fixed; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) :is(th, td) { overflow-wrap: break-word; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) :is(th, td) {
+  border: 1px solid var(--border);
+  padding: 0.45em 0.85em;
+  text-align: left;
+  vertical-align: top;
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) th { background: var(--surface); font-weight: 650; }
+.md-export tbody tr:nth-child(2n) td { background: color-mix(in srgb, var(--surface), transparent 40%); }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) :is(th, td) p { margin: 0; }
+
+/* ---------- Blocs pleine largeur ---------- */
+:is(#editor, #editor2) .ProseMirror > :is(.milkdown-code-block, blockquote, table, hr, .milkdown-image-block, ul, ol) { width: 100%; }
+
+/* ---------- Images ---------- */
+.md-export img { max-width: 100%; height: auto; border-radius: 4px; display: block; margin: 0 auto var(--space-block); }
+.md-export p > img:only-child { margin-bottom: 0; }
+
+/* ---------- Ligne horizontale ---------- */
+.md-export hr { border: none; border-top: 1px solid var(--border-strong); margin: 2.2em 0; }
+:is(#editor, #editor2) .ProseMirror hr {
+  height: 1px;
+  padding: 0;
+  margin: 2.2em 0;
+  background: var(--border-strong);
+  background-clip: border-box;
+}
+
+/* ---------- Alignement des blocs ---------- */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .align-center { text-align: center; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .align-right { text-align: right; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .align-justify { text-align: justify; hyphens: auto; }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block.align-left > .image-wrapper { margin-left: 0; margin-right: auto; }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block.align-right > .image-wrapper { margin-left: auto; margin-right: 0; }
+.md-export .align-left img { margin-left: 0; margin-right: auto; }
+.md-export .align-right img { margin-left: auto; margin-right: 0; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) :is(.align-center, .align-right) :is(th, td) { text-align: inherit; }
+.md-export :is(.align-center, .align-right) > :is(ul, ol) { list-style-position: inside; }
+
+/* ---------- Souligné, surligné, relief, mentions ---------- */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) u { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.16em; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) mark { background: #FFE58A; color: #1f2328; padding: 0.04em 0.16em; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .relief { text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.1), 2px 3px 5px rgba(0, 0, 0, 0.32); }
+[data-theme='dark'] :is(:is(#editor, #editor2) .ProseMirror, .md-export) .relief { text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.6), 2px 3px 6px rgba(0, 0, 0, 0.9); }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .mention {
+  color: var(--doc-accent, var(--accent));
+  background: color-mix(in srgb, var(--doc-accent, var(--accent)), transparent 85%);
+  border-radius: 4px;
+  padding: 0.02em 0.22em;
+  font-weight: 600;
+}
+
+/* Tâche annulée : croix rouge, texte atténué et barré */
+:is(#editor, #editor2) .ProseMirror .task-cancelled > .list-item > .label-wrapper .label svg { display: none; }
+/* même modèle que la case cochée : carré plein (rouge) et croix blanche */
+:is(#editor, #editor2) .ProseMirror .task-cancelled > .list-item > .label-wrapper .label::after { content: ''; display: block; width: 24px; height: 24px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23d1242f' d='M19 3H5C3.9 3 3 3.9 3 5v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z'/%3E%3Cpath d='M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8' stroke='white' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") center / 24px no-repeat; }
+:is(#editor, #editor2) .ProseMirror .task-cancelled > .list-item > .children > .content-dom > p,
+.md-export li.task-cancelled { color: var(--text-faint); text-decoration: line-through; text-decoration-color: color-mix(in srgb, #d1242f, transparent 50%); }
+.md-export li.task-cancelled { list-style: none; }
+.md-export .cancel-box { display: inline-block; width: 1.05em; height: 1.05em; margin: 0 0.45em 0 -1.4em; vertical-align: -0.16em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23d1242f' d='M19 3H5C3.9 3 3 3.9 3 5v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z'/%3E%3Cpath d='M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8' stroke='white' stroke-width='2.1' stroke-linecap='round'/%3E%3C/svg%3E") center / 128% no-repeat; }
+
+/* ---------- Étiquettes de statut, cases seules, décomptes ---------- */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export, .sc-pop) .statut {
+  --st: #6e7781;
+  display: inline-flex; align-items: center; gap: 0.38em; padding: 0.08em 0.62em 0.1em 0.5em; border-radius: 999px;
+  font-size: 0.8em; font-weight: 650; line-height: 1.5; white-space: nowrap; vertical-align: 0.06em;
+  color: color-mix(in srgb, var(--st), #000 18%); background: color-mix(in srgb, var(--st), transparent 85%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st), transparent 72%);
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export, .sc-pop) .statut::before { content: ''; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--st); flex: none; }
+[data-theme='dark'] :is(:is(#editor, #editor2) .ProseMirror, .md-export, .sc-pop) .statut { color: color-mix(in srgb, var(--st), #fff 35%); background: color-mix(in srgb, var(--st), transparent 75%); }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export, .sc-pop) :is(.statut-en-cours, .statut[data-statut='en-cours']) { --st: #0969da; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export, .sc-pop) :is(.statut-en-attente, .statut[data-statut='en-attente']) { --st: #c28a00; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export, .sc-pop) :is(.statut-bloque, .statut[data-statut='bloque']) { --st: #cf222e; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export, .sc-pop) :is(.statut-termine, .statut[data-statut='termine']) { --st: #1a7f37; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export, .sc-pop) :is(.statut-annule, .statut[data-statut='annule']) { --st: #8c959f; text-decoration: line-through; }
+:is(#editor, #editor2) .ProseMirror .statut, :is(#editor, #editor2) .ProseMirror .cb, :is(#editor, #editor2) .ProseMirror .decompte { cursor: pointer; user-select: none; transition: filter 0.15s, transform 0.12s; }
+:is(#editor, #editor2) .ProseMirror .statut:hover, :is(#editor, #editor2) .ProseMirror .decompte:hover { filter: brightness(0.96) saturate(1.2); }
+:is(#editor, #editor2) .ProseMirror .cb:active, :is(#editor, #editor2) .ProseMirror .statut:active { transform: scale(0.94); }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .cb {
+  display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.17em; border-radius: 0.2em;
+  box-shadow: inset 0 0 0 1.6px var(--text-faint); background: center / 100% no-repeat; margin: 0 0.1em;
+}
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .cb.cb-oui { background-color: var(--accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.3l2.6 2.6L12 5.4' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); box-shadow: none; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .cb.cb-annule { background-color: #d1242f; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 5l6 6M11 5l-6 6' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); box-shadow: none; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .decompte {
+  display: inline-block; padding: 0.02em 0.5em; border-radius: 6px; font-weight: 700; font-size: 0.9em; font-variant-numeric: tabular-nums;
+  color: var(--doc-accent, var(--accent)); background: color-mix(in srgb, var(--doc-accent, var(--accent)), transparent 86%); white-space: nowrap;
+}
+
+/* ---------- Formules et ligne de total ---------- */
+:is(#editor, #editor2) .ProseMirror .fx-src { display: none; }
+:is(#editor, #editor2) .ProseMirror .fx-val { font-variant-numeric: tabular-nums; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .fx-err { color: #cf222e; font-weight: 650; font-size: 0.92em; }
+:is(#editor, #editor2) .ProseMirror :is(td, th).fx-editing { font-family: var(--font-code); font-size: 0.88em; color: var(--accent); background: color-mix(in srgb, var(--accent), transparent 94%); }
+:is(#editor, #editor2) .ProseMirror table.fx-active :is(td, th) { position: relative; }
+:is(#editor, #editor2) .ProseMirror table.fx-active :is(td, th)[data-ref]::after {
+  content: attr(data-ref); position: absolute; top: 1px; right: 4px; font: 600 9px/1 var(--font-code); color: var(--text-faint); pointer-events: none;
+}
+:is(#editor, #editor2) .ProseMirror :is(td, th).fx-ref { background: color-mix(in srgb, var(--accent), transparent 90%); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent), transparent 35%); }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) tr.tbl-total :is(td, th) { font-weight: 700; border-top: 2px solid var(--border-strong); background: var(--surface-2, transparent); }
+.fx-pickbox { position: fixed; z-index: 90; pointer-events: none; border: 2px dashed var(--accent); background: color-mix(in srgb, var(--accent), transparent 88%); border-radius: 2px; display: none; }
+
+/* ---------- Listes repliables ---------- */
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block { position: relative; }
+:is(#editor, #editor2) .ProseMirror .li-fold {
+  position: absolute; left: -22px; top: calc(var(--lh) * 0.5em - 9px); width: 18px; height: 18px; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center; color: var(--text-faint); cursor: pointer; opacity: 0;
+  transform: rotate(90deg); transition: opacity 0.18s ease, transform 0.22s ease, background 0.15s;
+}
+:is(#editor, #editor2) .ProseMirror .li-fold:hover { background: var(--ui-hover); color: var(--text); }
+:is(#editor, #editor2) .ProseMirror .li-fold.closed { transform: rotate(0deg); opacity: 0.75; }
+:is(#editor, #editor2) .ProseMirror .milkdown-list-item-block:hover:not(:has(.milkdown-list-item-block:hover)) > .list-item > .children > .content-dom > .li-fold { opacity: 1; }
+:is(#editor, #editor2) .ProseMirror .li-folded > .list-item > .children > .content-dom > :is(ul, ol) { display: none; }
+:is(#editor, #editor2) .ProseMirror .li-folded > .list-item > .children > .content-dom > p:first-of-type::after {
+  content: '⋯'; margin-left: 0.45em; padding: 0 0.4em; border-radius: 6px; font-size: 0.85em; color: var(--text-faint); background: var(--ui-hover);
+}
+@media (hover: none) { :is(#editor, #editor2) .ProseMirror .li-fold { opacity: 0.45; } }
+
+/* ---------- Icônes et étiquettes ---------- */
+:is(#editor .ProseMirror, .md-export) .icone { display: inline-flex; vertical-align: -0.2em; color: var(--doc-accent, var(--accent)); margin: 0 0.08em; }
+:is(#editor .ProseMirror, .md-export) .icone svg { width: 1.1em; height: 1.1em; }
+#editor .ProseMirror .icone, #editor .ProseMirror .etiquette { cursor: pointer; }
+:is(#editor .ProseMirror, .md-export, .sc-pop) .etiquette {
+  --tg: #0969da;
+  display: inline-block; padding: 0.04em 0.5em 0.06em; border-radius: 5px; font-size: 0.8em; font-weight: 650; line-height: 1.5;
+  white-space: nowrap; vertical-align: 0.06em; color: color-mix(in srgb, var(--tg), #000 22%); background: color-mix(in srgb, var(--tg), transparent 84%);
+}
+[data-theme='dark'] :is(#editor .ProseMirror, .md-export, .sc-pop) .etiquette { color: color-mix(in srgb, var(--tg), #fff 38%); background: color-mix(in srgb, var(--tg), transparent 74%); }
+:is(#editor .ProseMirror, .md-export, .sc-pop) .etiquette-gris { --tg: #6e7781; }
+:is(#editor .ProseMirror, .md-export, .sc-pop) .etiquette-vert { --tg: #1a7f37; }
+:is(#editor .ProseMirror, .md-export, .sc-pop) .etiquette-jaune { --tg: #b08800; }
+:is(#editor .ProseMirror, .md-export, .sc-pop) .etiquette-orange { --tg: #d1600a; }
+:is(#editor .ProseMirror, .md-export, .sc-pop) .etiquette-rouge { --tg: #cf222e; }
+:is(#editor .ProseMirror, .md-export, .sc-pop) .etiquette-violet { --tg: #8250df; }
+:is(#editor .ProseMirror, .md-export, .sc-pop) .etiquette-rose { --tg: #bf3989; }
+
+/* ---------- Canevas : blocs côte à côte ---------- */
+:is(#editor .ProseMirror, .md-export) .canevas { display: grid; gap: 14px; margin: 0 0 var(--space-block); grid-template-columns: 1fr 1fr; }
+:is(#editor .ProseMirror, .md-export) .canevas[data-disposition='3'] { grid-template-columns: 1fr 1fr 1fr; }
+:is(#editor .ProseMirror, .md-export) .canevas[data-disposition='titre-2'] > .bloc:first-child { grid-column: 1 / -1; }
+:is(#editor .ProseMirror, .md-export) .canevas > .bloc {
+  min-width: 0; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface), transparent 40%); transition: border-color 0.2s, box-shadow 0.2s;
+}
+#editor .ProseMirror .canevas > .bloc:focus-within { border-color: color-mix(in srgb, var(--accent), transparent 50%); box-shadow: 0 0 0 3px var(--accent-soft); }
+:is(#editor .ProseMirror, .md-export) .canevas > .bloc > :first-child { margin-top: 0; }
+:is(#editor .ProseMirror, .md-export) .canevas > .bloc > :last-child { margin-bottom: 0; }
+
+/* ---------- Kanban ---------- */
+:is(#editor .ProseMirror, .md-export) .kanban { display: flex; gap: 12px; margin: 0 0 var(--space-block); overflow-x: auto; padding-bottom: 4px; align-items: flex-start; }
+:is(#editor .ProseMirror, .md-export) .kanban-colonne {
+  flex: 1 0 200px; min-width: 200px; max-width: 320px; padding: 8px 10px 44px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 8px; position: relative;
+}
+.md-export .kanban-colonne { padding-bottom: 10px; }
+:is(#editor .ProseMirror, .md-export) .kanban-colonne > p:first-child {
+  margin: 2px 4px 2px; font-family: var(--font-title); font-weight: 700; font-size: 0.82em; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--doc-accent, var(--text-soft)); padding-right: 26px;
+}
+#editor .ProseMirror .kanban-colonne > p:first-child:empty::before, #editor .ProseMirror .kanban-colonne > p:first-child:has(> br:only-child)::before { content: 'Titre'; color: var(--text-faint); }
+:is(#editor .ProseMirror, .md-export) .carte {
+  padding: 8px 11px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  font-size: 0.94em; transition: box-shadow 0.2s, border-color 0.2s, opacity 0.2s; position: relative;
+}
+#editor .ProseMirror .carte:hover { box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08); }
+#editor .ProseMirror .carte:focus-within { border-color: color-mix(in srgb, var(--accent), transparent 45%); }
+:is(#editor .ProseMirror, .md-export) .carte > * { margin: 0 0 0.35em; }
+:is(#editor .ProseMirror, .md-export) .carte > :last-child { margin-bottom: 0; }
+#editor .ProseMirror .carte.lay-dragging { opacity: 0.45; }
+
+/* ---------- Divers ---------- */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) ::selection { background: var(--accent-soft); }
+.md-export sup, .md-export sub { line-height: 0; }
+
+/* ---------- Cadrage des images ---------- */
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block[data-cadre] > .image-wrapper,
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block[style*='--img-w'] > .image-wrapper { width: var(--img-w, 100%); max-width: 100%; }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block[data-cadre] img { width: 100%; object-fit: cover; height: auto !important; }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block[data-cadre='carre'] img { aspect-ratio: 1 / 1; }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block[data-cadre='4-3'] img { aspect-ratio: 4 / 3; }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block[data-cadre='16-9'] img { aspect-ratio: 16 / 9; }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block[data-cadre='rond'] img { aspect-ratio: 1 / 1; border-radius: 50%; }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block.align-center > .image-wrapper { margin-left: auto; margin-right: auto; }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block.align-right > .image-wrapper { margin-left: auto; margin-right: 0; }
+.md-export img[data-cadre] { object-fit: cover; }
+.md-export img[data-cadre='carre'], .md-export img[data-cadre='rond'] { aspect-ratio: 1 / 1; }
+.md-export img[data-cadre='rond'] { border-radius: 50%; }
+.md-export img[data-cadre='4-3'] { aspect-ratio: 4 / 3; }
+.md-export img[data-cadre='16-9'] { aspect-ratio: 16 / 9; }
+
+/* ---------- Texte flouté ---------- */
+:is(#editor, #editor2) .ProseMirror .flou, .md-export .flou { filter: blur(4.5px); transition: filter 0.25s ease; }
+:is(#editor, #editor2) .ProseMirror .flou:hover { filter: blur(0); }
+:is(#editor, #editor2) .ProseMirror .flou:active { filter: blur(0); }
+:is(#editor, #editor2) .ProseMirror .milkdown-image-block[data-cadre] .image-wrapper, :is(#editor, #editor2) .ProseMirror .milkdown-image-block[data-cadre] .image-edit { background: transparent !important; }

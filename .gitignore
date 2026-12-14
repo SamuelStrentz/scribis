@@ -1,0 +1,16 @@
+# Dépendances et fichiers générés (recréés par maj.ps1)
+node_modules/
+dist/
+dist-mobile/
+release/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+.idea/
+*.keystore
+*.jks
+src-tauri/target/
+src-tauri/gen/

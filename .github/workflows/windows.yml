@@ -1,0 +1,33 @@
+# Construit l'installeur Windows sur GitHub (sans rien installer sur le PC) : onglet Actions → « Version Windows » → Run workflow.
+# Le fichier Scribis-<version>.exe est ensuite téléchargeable en bas de la page de l'exécution (Artifacts).
+name: Version Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npx tauri build
+      - name: Renommer l'installeur
+        shell: pwsh
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          Copy-Item "src-tauri/target/release/bundle/nsis/Scribis_$($v)_x64-setup.exe" "Scribis-$v.exe"
+          "VERSION=$v" >> $env:GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scribis-${{ env.VERSION }}
+          path: Scribis-*.exe
+          retention-days: 14
