@@ -1,0 +1,45 @@
+/* Thèmes sobres : peu de couleur, contrastes doux, accent discret. */
+[data-palette='blanc'] {
+  --bg: #ffffff; --text: #111111; --text-soft: #4a4a4a; --text-faint: #9a9a9a;
+  --border: #ececec; --border-strong: #d6d6d6; --surface: #f7f7f7; --surface-2: #efefef;
+  --accent: #111111; --accent-soft: rgba(17, 17, 17, 0.07); --code-inline: #5a5a5a;
+  --mark: rgba(0, 0, 0, 0.08); --quote-bg: #f7f7f7;
+  --ui-bg: #fbfbfb; --ui-hover: #f1f1f1; --ui-active: #e8e8e8;
+}
+[data-palette='papier'] {
+  --bg: #f7f4ee; --text: #2e2a25; --text-soft: #5e574d; --text-faint: #a39a8c;
+  --border: #e6e0d5; --border-strong: #d4ccbe; --surface: #efeadf; --surface-2: #e8e2d5;
+  --accent: #8a6a43; --accent-soft: rgba(138, 106, 67, 0.12); --code-inline: #8a4b3a;
+  --mark: rgba(214, 170, 80, 0.3); --quote-bg: #f0ebe1;
+  --ui-bg: #f2eee6; --ui-hover: #e9e3d8; --ui-active: #e1d9cb;
+}
+[data-palette='brume'] {
+  --bg: #f2f4f5; --text: #2c3238; --text-soft: #56606a; --text-faint: #98a2ac;
+  --border: #e1e5e8; --border-strong: #ced4d9; --surface: #e9edef; --surface-2: #e2e7ea;
+  --accent: #5b7083; --accent-soft: rgba(91, 112, 131, 0.13); --code-inline: #6a5a7e;
+  --mark: rgba(91, 112, 131, 0.18); --quote-bg: #eaeef0;
+  --ui-bg: #eceff1; --ui-hover: #e2e7ea; --ui-active: #d9dfe3;
+}
+[data-palette='graphite'] {
+  --bg: #1e1e1e; --text: #dcdcdc; --text-soft: #a8a8a8; --text-faint: #6f6f6f;
+  --border: #2e2e2e; --border-strong: #3a3a3a; --surface: #252525; --surface-2: #2b2b2b;
+  --accent: #c8c8c8; --accent-soft: rgba(200, 200, 200, 0.1); --code-inline: #d0a98f;
+  --mark: rgba(255, 255, 255, 0.12); --quote-bg: #232323;
+  --ui-bg: #191919; --ui-hover: #262626; --ui-active: #2f2f2f;
+}
+[data-palette='encre'] {
+  --bg: #0b0b0b; --text: #e8e8e8; --text-soft: #a3a3a3; --text-faint: #5f5f5f;
+  --border: #1c1c1c; --border-strong: #2a2a2a; --surface: #131313; --surface-2: #1a1a1a;
+  --accent: #f2f2f2; --accent-soft: rgba(255, 255, 255, 0.08); --code-inline: #bdbdbd;
+  --mark: rgba(255, 255, 255, 0.14); --quote-bg: #121212;
+  --ui-bg: #080808; --ui-hover: #161616; --ui-active: #1f1f1f;
+}
+[data-palette='nuit'] {
+  --bg: #131820; --text: #d5dce6; --text-soft: #9aa6b5; --text-faint: #5d6a7a;
+  --border: #212a35; --border-strong: #2c3644; --surface: #18202a; --surface-2: #1d2631;
+  --accent: #8fb3d9; --accent-soft: rgba(143, 179, 217, 0.13); --code-inline: #c5a3d9;
+  --mark: rgba(143, 179, 217, 0.2); --quote-bg: #171e27;
+  --ui-bg: #10141b; --ui-hover: #1b222c; --ui-active: #232c38;
+}
+/* bouton principal lisible quand l'accent est presque blanc ou presque noir */
+[data-palette='encre'] .btn-primary, [data-palette='graphite'] .btn-primary { color: #111; }

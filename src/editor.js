@@ -11,11 +11,13 @@ import { clearTextInCurrentBlockCommand, setBlockTypeCommand, codeBlockSchema } 
 import { insertTableCommand } from '@milkdown/kit/preset/gfm';
 import { tableWidthsPlugin } from './tables.js';
 import { inlinePlugins, handleInlinePointer, insertInline } from './inline.js';
-import { calcPlugin, handlePickMouseDown, handleCellContextMenu, keepSelectionOnRightClick, hasTotalRow, insertRowAt } from './tablecalc.js';
+import { calcPlugin, handlePickMouseDown, handleCellContextMenu, showMenu, keepSelectionOnRightClick, hasTotalRow, insertRowAt } from './tablecalc.js';
 import { foldPlugin } from './folds.js';
 import { layoutPlugins, insertCanvas, insertKanban, LAYOUTS } from './layout.js';
 import { t } from './i18n.js';
 import { imageFramePlugin } from './imgframe.js';
+import { findMarksPlugin } from './findmarks.js';
+import { replyPlugin, replyTo, replyTarget } from './reply.js';
 import { hardbreakFilterNodes } from '@milkdown/kit/preset/commonmark';
 import {
   scribisMarkPlugins, stringifyHandlers, cycleTask, toggleNamedMark, setHighlight, activeMarks, HIGHLIGHTS,
@@ -108,6 +110,11 @@ export async function createEditor(o) {
           builder.getGroup('advanced').addItem('countdown', { label: 'Décompte (J-X)', icon: COUNTDOWN_ICON, onRun: inline('countdown') });
           builder.getGroup('advanced').addItem('icon', { label: 'Icône', icon: ICON_ICON, onRun: inline('icon') });
           builder.getGroup('advanced').addItem('tag', { label: 'Étiquette', icon: TAG_ICON, onRun: inline('tag') });
+          builder.getGroup('advanced').addItem('draw', {
+            label: 'Dessin',
+            icon: DRAW_ICON,
+            onRun: (ctx) => { ctx.get(commandsCtx).call(clearTextInCurrentBlockCommand.key); window.dispatchEvent(new CustomEvent('scribis-draw')); },
+          });
           builder.getGroup('advanced').addItem('scan', {
             label: 'Scanner du texte',
             icon: SCAN_ICON,
@@ -320,6 +327,8 @@ export async function createEditor(o) {
   }
 
   crepe.editor.use(helper)
+    .use(findMarksPlugin)
+    .use(replyPlugin)
     .use(scribisMarkPlugins)
     .use(inlinePlugins)
     .use(layoutPlugins)
@@ -381,7 +390,38 @@ export async function createEditor(o) {
       window.addEventListener('mouseup', () => document.body.classList.remove('sel-dragging'), { once: true, capture: true });
     }
   });
-  listen('contextmenu', (e) => { handleCellContextMenu(getView(), e); });
+  listen('contextmenu', (e) => {
+    const view = getView();
+    if (handleCellContextMenu(view, e)) return;
+    if (o.textMenu === false || e.shiftKey) return; // Maj + clic droit : menu habituel (correcteur d'orthographe)
+    const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
+    if (!at) return;
+    e.preventDefault();
+    const sel = view.state.selection;
+    const has = !sel.empty;
+    // clic hors de la sélection : le curseur y va, comme d'habitude
+    if (!has || at.pos < sel.from || at.pos > sel.to) {
+      try { view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos)))); } catch { /* position hors texte */ }
+    }
+    const items = [];
+    if (replyTarget(view.state, at.pos)) items.push({ label: t('Répondre'), run: () => replyTo(view, at.pos) }, '-');
+    const sel2 = view.state.selection;
+    if (!sel2.empty) {
+      items.push({ label: t('Couper'), run: () => { view.focus(); document.execCommand('cut'); } });
+      items.push({ label: t('Copier'), run: () => { view.focus(); document.execCommand('copy'); } });
+    }
+    items.push({
+      label: t('Coller'),
+      run: async () => {
+        view.focus();
+        if (document.execCommand('paste')) return;
+        try { const text = await navigator.clipboard.readText(); if (text) view.dispatch(view.state.tr.insertText(text).scrollIntoView()); } catch { /* presse-papiers inaccessible */ }
+      },
+    });
+    items.push({ label: t('Tout sélectionner'), run: () => { view.focus(); document.execCommand('selectAll'); } });
+    items.push('-', { note: t('Maj + clic droit : menu habituel (orthographe)') });
+    showMenu(e.clientX, e.clientY, items);
+  });
 
   // Clavier dans les tableaux : Tab en dernière cellule ajoute une ligne, Ctrl+A sélectionne la cellule puis tout.
   listen('keydown', (e) => {
@@ -413,6 +453,19 @@ export async function createEditor(o) {
 
 // Maj+Tab dans le texte : retire l'indentation (jusqu'à 4 espaces ou une tabulation)
 // juste avant le curseur, sinon en début de ligne. Listes, tableaux et code gardent leur propre comportement.
+/** Ajoute une image comme bloc : à la place d'un paragraphe vide, sinon juste après le bloc courant (sans couper la phrase). */
+export function insertImageBlock(view, src, alt = '') {
+  const { state } = view;
+  const type = state.schema.nodes['image-block'] || state.schema.nodes.image;
+  const node = type.create({ src, alt });
+  const { $from } = state.selection;
+  const tr = state.tr;
+  if ($from.depth >= 1 && $from.parent.isTextblock && !$from.parent.textContent.trim()) tr.replaceWith($from.before(), $from.after(), node);
+  else if ($from.depth >= 1) tr.insert($from.after(1), node);
+  else tr.replaceSelectionWith(node);
+  view.dispatch(tr.scrollIntoView());
+}
+
 export function outdent(view) {
   const { $from, empty } = view.state.selection;
   for (let d = $from.depth; d > 0; d--) {
@@ -466,6 +519,7 @@ function cellAt(state) {
 const ICON_UNDERLINE = '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/></svg>';
 const ICON_HIGHLIGHT = '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M14.5 4.5l5 5-8 8H6.5v-5z"/><path fill="none" d="M4 21h16" stroke="#E6B800" stroke-width="3" stroke-linecap="round"/></svg>';
 const ICON_RELIEF = '<svg viewBox="0 0 24 24" width="24" height="24"><text x="12" y="17" text-anchor="middle" font-size="15" font-weight="700" font-family="sans-serif" fill="currentColor" style="text-shadow:1.5px 1.5px 2px rgba(0,0,0,.45)">A</text></svg>';
+export const DRAW_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>';
 export const SCAN_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9.5h8M8 12h8M8 14.5h5"/></svg>';
 const ICON_BLUR = '<svg viewBox="0 0 24 24" width="24" height="24"><defs><filter id="sc-flou" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.1"/></filter></defs><text x="12" y="17" text-anchor="middle" font-size="15" font-weight="700" font-family="sans-serif" fill="currentColor" filter="url(#sc-flou)">A</text></svg>';
 export { ICON_UNDERLINE, ICON_HIGHLIGHT, ICON_RELIEF, ICON_BLUR };

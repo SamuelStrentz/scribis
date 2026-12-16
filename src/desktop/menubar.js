@@ -1,6 +1,7 @@
 // Barre de menus de la version PC, dessinée dans la fenêtre (mêmes menus et raccourcis qu'avant).
 // Les raccourcis clavier sont gérés ici ; ceux de l'éditeur (Ctrl+Z, Ctrl+C…) restent ceux du navigateur.
 import { getLang } from '../i18n.js';
+import { THEMES } from '../themes.js';
 
 const ITEMS = (s, pandoc) => [
   {
@@ -135,6 +136,7 @@ const ITEMS = (s, pandoc) => [
     sub: [
       { label: 'En-tête et pied de page…', cmd: 'layout:header-footer' },
       '-',
+      { label: 'Nouveau dessin…', accel: 'Ctrl+Shift+D', cmd: 'draw:new' },
       { label: 'Scanner du texte à l’écran…', accel: 'Ctrl+Shift+J', cmd: 'scan:start' },
       { label: 'Scanner le texte d’une image…', cmd: 'scan:file' },
       '-',
@@ -178,10 +180,14 @@ const ITEMS = (s, pandoc) => [
   },
   {
     label: 'Thème', key: 'T',
-    sub: ['system', 'light', 'dark', 'mono'].map((th) => ({
-      label: { system: 'Suivre Windows', light: 'Clair', dark: 'Sombre', mono: 'Monochrome' }[th],
-      type: 'radio', checked: s.theme === th, act: 'theme', p: th,
-    })),
+    sub: [
+      ...['system', 'light', 'dark', 'mono'].map((th) => ({
+        label: { system: 'Suivre Windows', light: 'Clair', dark: 'Sombre', mono: 'Monochrome' }[th],
+        type: 'radio', checked: s.theme === th, act: 'theme', p: th,
+      })),
+      '-',
+      ...THEMES.filter((th) => th.palette).map((th) => ({ label: `${th.label}${th.dark ? ' (sombre)' : ' (clair)'}`, type: 'radio', checked: s.theme === th.id, act: 'theme', p: th.id })),
+    ],
   },
   {
     label: 'Aide', key: 'D',
@@ -373,7 +379,7 @@ export function createMenubar({ host, getState, command, action }) {
       if (i >= 0) { e.preventDefault(); openMenu(i); return; }
     }
     if (e.key === 'Alt' && !e.repeat) { host.classList.toggle('alt'); return; }
-    if (e.defaultPrevented) return;
+    if (e.defaultPrevented || document.querySelector('.draw-page')) return; // la page de dessin a ses propres raccourcis
     for (const [a, it] of shortcuts) {
       if (matches(e, a)) {
         e.preventDefault();

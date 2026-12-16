@@ -3,7 +3,7 @@
 // Le travail se fait ici, en JavaScript ; les commandes Rust (src-tauri) ne font que l'accès au disque,
 // la surveillance des fichiers, la capture d'écran, le PDF et le jeton GitHub.
 import { invoke, convertFileSrc } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { listen, emitTo } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import * as dialog from '@tauri-apps/plugin-dialog';
@@ -13,14 +13,17 @@ import * as vault from './vault.js';
 import * as history from './history.js';
 import { t, setLang, getLang } from '../i18n.js';
 import { createMenubar } from './menubar.js';
+import { isOpenable, stripExt, extOf, OPEN_EXTS, CODE_EXTS } from '../doctypes.js';
 
 const APP_NAME = 'Scribis';
 const MD_EXT = ['.md', '.markdown', '.mdown', '.mkd', '.txt'];
 const isMarkdownPath = (p) => MD_EXT.includes(path.extname(p).toLowerCase());
+const isDocPath = (p) => isOpenable(p); // fichiers affichés dans l'arborescence : notes, .txt, .xml…
 const win = getCurrentWindow();
 
 /* ---------- Petits outils ---------- */
 const listeners = new Map();
+const draw = { pending: null, cb: null };
 function emit(channel, ...args) {
   for (const fn of listeners.get(channel) || []) {
     try { fn(...args); } catch (e) { console.error(e); }
@@ -112,7 +115,10 @@ function zoom(delta) {
 /* ---------- Boîtes de dialogue (textes traduits) ---------- */
 const tx = (v) => (typeof v === 'string' ? v.split('\n').map((l) => t(l)).join('\n') : v);
 const mdFilters = () => [
-  { name: tx('Markdown'), extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt'] },
+  { name: tx('Documents (Markdown, texte, XML)'), extensions: OPEN_EXTS },
+  { name: tx('Markdown'), extensions: ['md', 'markdown', 'mdown', 'mkd'] },
+  { name: tx('Texte'), extensions: ['txt'] },
+  { name: tx('XML'), extensions: Object.keys(CODE_EXTS) },
   { name: tx('Tous les fichiers'), extensions: ['*'] },
 ];
 async function confirmBox(message, detail, okLabel, kind = 'info') {
@@ -158,7 +164,7 @@ async function walkTree(dir) {
       if (ent.isDir) {
         if (ent.name === 'assets') continue; // dossier des images, pas des notes
         out.push({ type: 'dir', name: ent.name, path: full, children: await walk(full, depth + 1) });
-      } else if (isMarkdownPath(ent.name)) {
+      } else if (isDocPath(ent.name)) {
         count++;
         out.push({ type: 'file', name: ent.name, path: full });
       }
@@ -216,7 +222,7 @@ async function searchFolder(dir, term) {
       if (ent.name.startsWith('.') || IGNORE.has(ent.name)) continue;
       const full = path.join(d, ent.name);
       if (ent.isDir) await walk(full, depth + 1);
-      else if (isMarkdownPath(ent.name)) files.push(full);
+      else if (isDocPath(ent.name)) files.push(full);
     }
   }
   await walk(dir, 0);
@@ -232,7 +238,7 @@ async function searchFolder(dir, term) {
     if (total > 600) break;
     let text;
     try { text = await fs.readText(f); } catch { continue; }
-    const name = path.basename(f).replace(/\.(md|markdown|mdown|mkd)$/i, '');
+    const name = stripExt(path.basename(f));
     const nameHit = foldMap(name).folded.includes(q);
     const { count: n, hits } = searchText(text, q);
     const relDir = f.startsWith(shared) ? ['Partagé', path.relative(shared, path.dirname(f))].filter(Boolean).join(path.sep()) : path.relative(dir, path.dirname(f));
@@ -411,7 +417,7 @@ const api = {
     // passage d'un espace à l'autre : chiffrement ou déchiffrement
     if (vault.isVault(from) && vault.isVault(destDir)) return vault.move(from, destDir);
     if (vault.isVault(destDir)) {
-      const to = await vault.importPlain(from, destDir, { remove: true, isMarkdownPath });
+      const to = await vault.importPlain(from, destDir, { remove: true, isMarkdownPath: isDocPath });
       dropRecent(from);
       log.info('Élément chiffré dans le coffre');
       return to;
@@ -435,7 +441,7 @@ const api = {
   },
   copy: async (from, destDir) => {
     if (vault.isVault(from) && vault.isVault(destDir)) return vault.copyInside(from, destDir);
-    if (vault.isVault(destDir)) return vault.importPlain(from, destDir, { remove: false, isMarkdownPath });
+    if (vault.isVault(destDir)) return vault.importPlain(from, destDir, { remove: false, isMarkdownPath: isDocPath });
     if (vault.isVault(from)) return vault.exportPlain(from, destDir, { remove: false, uniquePath });
     const isFile = (await fs.stat(from))?.isFile;
     const base = path.basename(from);
@@ -463,15 +469,29 @@ const api = {
     dropRecent(p);
     return true;
   },
+  // ancienne image d'un dessin modifié : à la corbeille (seulement dans un dossier « assets »)
+  removeAsset: async (p) => {
+    if (!/[\\/]assets[\\/][^\\/]+\.png$/i.test(p)) return false;
+    if (!(await invoke('fs_trash', { path: p }))) await fs.remove(p);
+    return true;
+  },
   readRaw: async (p) => (vault.isVault(p) ? vault.read(p) : fs.readText(p)),
   watchFiles: (paths) => { invoke('watch_files', { paths: paths.filter((p) => !vault.isVault(p)) }).catch(() => {}); },
   watchFolder: (dir) => { invoke('watch_folder', { dir: dir || null }).catch(() => {}); },
   confirm: async (message, detail, okLabel) => confirmBox(message, detail, okLabel),
   recentList: async () => {
     const out = [];
+    const gone = [];
     for (const p of settings.recent) {
       const st = await fs.stat(p);
-      if (st && st.isFile) out.push({ path: p, name: path.basename(p).replace(/\.(md|markdown|mdown|mkd|txt)$/i, ''), dir: path.dirname(p), mtime: st.mtimeMs });
+      if (st && st.isFile) out.push({ path: p, name: stripExt(path.basename(p)), ext: extOf(p), dir: path.dirname(p), mtime: st.mtimeMs });
+      else gone.push(p);
+    }
+    // un fichier supprimé ou déplacé sort de la liste (accueil et menu Fichier)
+    if (gone.length) {
+      settings.recent = settings.recent.filter((r) => !gone.includes(r));
+      persist();
+      menubar.render();
     }
     return out;
   },
@@ -600,6 +620,14 @@ const api = {
   fileUrl: (p) => convertFileSrc(p),
   setTitle: (title) => { win.setTitle(title).catch(() => {}); },
   confirmClose: () => { forceClose = true; win.destroy(); },
+  // fenêtre de dessin à part (déplaçable, plein écran) : elle reçoit le dessin et renvoie le PNG
+  openDrawWindow: async (payload) => {
+    draw.pending = { ...payload, lang: getLang(), theme: document.documentElement.dataset.theme, mono: !!document.documentElement.dataset.mono, palette: document.documentElement.dataset.palette || null };
+    const created = await invoke('draw_window_open');
+    if (!created) emitTo('draw', 'draw:focus', {}).catch(() => {});
+    return created;
+  },
+  onDraw: (cb) => { draw.cb = cb; },
   on: (channel, fn) => {
     if (!['menu', 'init', 'settings', 'file:changed', 'folder:changed'].includes(channel)) return;
     const list = listeners.get(channel) || [];
@@ -607,7 +635,7 @@ const api = {
     listeners.set(channel, list);
   },
 };
-for (const k of Object.keys(api)) if (!['on', 'log', 'syncLog', 'watchFiles', 'watchFolder', 'setTitle', 'confirmClose', 'pathForFile', 'fileUrl', 'onScanProgress'].includes(k)) api[k] = wrap(k, api[k]);
+for (const k of Object.keys(api)) if (!['on', 'onDraw', 'removeAsset', 'log', 'syncLog', 'watchFiles', 'watchFolder', 'setTitle', 'confirmClose', 'pathForFile', 'fileUrl', 'onScanProgress'].includes(k)) api[k] = wrap(k, api[k]);
 window.scribis = api;
 
 /* ---------- Commandes des menus qui ne concernent pas le document ---------- */
@@ -653,6 +681,9 @@ async function start() {
   await listen('file:changed', (e) => send('file:changed', e.payload));
   await listen('folder:changed', () => send('folder:changed'));
   await listen('menu', (e) => send('menu', ...(Array.isArray(e.payload) ? e.payload : [e.payload])));
+  await listen('draw:ready', () => { emitTo('draw', 'draw:init', draw.pending || {}).catch(() => {}); });
+  await listen('draw:insert', (e) => draw.cb && draw.cb('insert', e.payload));
+  await listen('draw:closed', () => draw.cb && draw.cb('closed'));
   await win.onCloseRequested((e) => {
     if (forceClose) return;
     e.preventDefault();

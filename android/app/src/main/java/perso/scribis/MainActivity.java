@@ -11,6 +11,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScribisFsPlugin.class);
         // Lecture du texte des photos (voir ScribisOcrPlugin.java)
         registerPlugin(ScribisOcrPlugin.class);
+        // Widgets de l'écran d'accueil (voir ScribisNoteWidget.java)
+        registerPlugin(ScribisWidgetPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

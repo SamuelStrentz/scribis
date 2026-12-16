@@ -5,6 +5,7 @@ import 'katex/dist/katex.min.css';
 import './styles/fonts.css';
 import './styles/document.css';
 import './styles/ui.css';
+import './styles/themes.css';
 
 import { callCommand, getMarkdown } from '@milkdown/kit/utils';
 import { editorViewCtx } from '@milkdown/kit/core';
@@ -19,10 +20,11 @@ import { imageBlockSchema } from '@milkdown/kit/component/image-block';
 import { undo as pmUndo, redo as pmRedo } from '@milkdown/kit/prose/history';
 import { TextSelection } from '@milkdown/kit/prose/state';
 
-import { createEditor, centerCaret, helperKey } from './editor.js';
+import { createEditor, centerCaret, helperKey, insertImageBlock } from './editor.js';
 import { setupSideSearch } from './sidesearch.js';
 import { setupRipple } from './ripple.js';
 import { t, setLang } from './i18n.js';
+import { isDarkTheme, applyThemeAttrs } from './themes.js';
 import { createSync } from './sync.js';
 import { toggleNamedMark, setHighlight, HIGHLIGHTS } from './marks.js';
 import { collectWidths, setupTableUi } from './tables.js';
@@ -30,10 +32,12 @@ import { setupLayoutUi } from './layout.js';
 import { collectFrames, setupImageUi } from './imgframe.js';
 import { createNotes } from './notes.js';
 import { scanReview, prepareImage, cropImage, insertText } from './scan.js';
+import { extract as extractDrawing } from './draw/png.js';
 import './styles/notes.css';
 import { collectAligns, setAlign, currentAlign, ALIGN_ICONS, ALIGN_LABELS } from './align.js';
 import { extractMeta, composeFront, emptyMeta, ACCENTS, DEFAULT_FOOTER } from './meta.js';
 import { createSource, sourceView, sourceText, sourceUndo, sourceRedo, destroySource } from './source.js';
+import { codeLang, isText, isOpenable, stripExt, extOf, extFamily } from './doctypes.js';
 import { setupFind } from './find.js';
 import { buildHtml, splitFrontMatter } from './export.js';
 import { SHORTCUTS_HTML, MARKDOWN_HTML, FORMULAS_HTML } from './help.js';
@@ -64,7 +68,7 @@ const otherPane = () => panes[1 - activePane];
 
 const fileName = (p) => (p ? p.split(/[\\/]/).pop() : 'Sans titre');
 const dirName = (p) => (p ? p.replace(/[\\/][^\\/]*$/, '') : null);
-const isDark = () => settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+const isDark = () => isDarkTheme(settings.theme);
 const pmView = () => (crepe ? crepe.editor.action((ctx) => ctx.get(editorViewCtx)) : null);
 const run = (key, payload) => crepe && crepe.editor.action(callCommand(key, payload));
 
@@ -82,8 +86,7 @@ const PAGE_WIDTHS = [
   { label: 'Toute la largeur', css: '100%' },
 ];
 function applySettingsToUi() {
-  document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
-  if (settings.theme === 'mono') document.documentElement.dataset.mono = '1'; else delete document.documentElement.dataset.mono;
+  applyThemeAttrs(settings.theme);
   setLang(settings.lang || 'fr');
   syncSettingsPanel();
   body.classList.toggle('sidebar-open', !!settings.sidebar);
@@ -112,7 +115,7 @@ function currentMarkdown() {
   // Milkdown range le ratio d'affichage des images dans le texte alternatif : on le retire.
   const md = crepe ? crepe.getMarkdown().replace(/!\[1\.00\]\(/g, '![](') : '';
   const front = composeFront(doc.front, liveMeta());
-  if (!front) return md;
+  if (!front || isText(doc.path)) return md; // un .txt reste du texte, sans réglages en tête
   return `${front.replace(/\n*$/, '\n')}\n${md}`;
 }
 
@@ -189,7 +192,7 @@ function openLink(href) {
     if (!doc.path) return;
     p = `${dirName(doc.path)}/${p}`;
   }
-  if (/\.(md|markdown|mdown|mkd|txt)$/i.test(p)) openPath(p);
+  if (isOpenable(p)) openPath(p);
   else api.openExternal(p);
 }
 
@@ -222,8 +225,29 @@ function refreshDecorations() {
   if (v) v.dispatch(v.state.tr.setMeta('scribis-refresh', true));
 }
 
-async function loadDocument(path, content) {
+async function loadDocument(path, content, name = path) {
   if (path) hideHome();
+  doc.code = codeLang(name);
+  if (doc.code) {
+    // fichier de code (XML…) : toujours en mode source, coloré, enregistré tel quel
+    doc.path = path;
+    doc.front = '';
+    doc.meta = emptyMeta();
+    applyDocMeta();
+    doc.eol = /\r\n/.test(content) ? '\r\n' : '\n'; // fins de ligne Windows gardées à l'enregistrement
+    content = content.replace(/\r\n/g, '\n');
+    showCode(content);
+    doc.saved = content;
+    doc.dirty = false;
+    doc.titleLink = false;
+    updateTitle();
+    updateStats();
+    updateOutline();
+    find.refresh();
+    renderTabs();
+    watchOpenFiles();
+    return;
+  }
   const { front: rawFront, body: mdBody } = splitFrontMatter(content);
   const { front, meta } = extractMeta(rawFront);
   doc.path = path;
@@ -235,7 +259,7 @@ async function loadDocument(path, content) {
     destroySource();
     $('source').hidden = true;
     $('editor').hidden = false;
-    body.classList.remove('source-mode');
+    body.classList.remove('source-mode', 'code-mode');
     $('st-source').classList.remove('on');
   }
   await mountEditor(mdBody, meta);
@@ -258,7 +282,31 @@ async function loadDocument(path, content) {
 const isBlank = (t) => !t.path && !t.dirty && !(t === doc ? currentMarkdown() : t.saved).trim();
 
 /** Mémorise l'état de l'onglet affiché (contenu, réglages, défilement) avant d'en changer. */
+/** Fichier de code : éditeur source coloré à la place de l'éditeur visuel */
+function showCode(text) {
+  mode = 'source';
+  $('editor').hidden = true;
+  $('source').hidden = false;
+  body.classList.add('source-mode', 'code-mode');
+  createSource($('source'), text, isDark(), afterChange, doc.code);
+  $('st-source').classList.add('on');
+}
+function leaveCode() {
+  if (!body.classList.contains('code-mode')) return;
+  destroySource();
+  mode = 'visual';
+  $('source').hidden = true;
+  $('editor').hidden = false;
+  body.classList.remove('source-mode', 'code-mode');
+  $('st-source').classList.remove('on');
+}
 async function stashCurrent() {
+  if (doc.code && mode === 'source') {
+    doc.body = sourceText();
+    doc.scroll = 0;
+    leaveCode();
+    return;
+  }
   if (mode === 'source') await toggleSource();
   if (crepe) { doc.body = crepe.getMarkdown(); doc.meta = liveMeta(); }
   doc.scroll = $('scroller').scrollTop;
@@ -271,6 +319,8 @@ async function activate(tab) {
     const raw = tab.raw;
     tab.raw = null;
     await loadDocument(tab.path, raw);
+  } else if (tab.code) {
+    showCode(tab.body);
   } else {
     await mountEditor(tab.body, tab.meta);
   }
@@ -284,6 +334,7 @@ async function activate(tab) {
 }
 async function switchTab(tab) {
   if (!tab || tab === doc) return;
+  if (split && (tab.code || doc.code)) { toast(t('Le côte à côte n’est disponible que pour les notes.')); return; }
   if (split && otherPane().tab === tab) { await focusPane(otherPane().i); return; } // déjà affiché dans l'autre volet
   await stashCurrent();
   await activate(tab);
@@ -292,6 +343,7 @@ async function switchTab(tab) {
 async function openInTab(path, content) {
   const existing = path && tabs.find((t) => t.path === path);
   if (existing) { await switchTab(existing); hideHome(); return; }
+  if (split && codeLang(path)) await closeSplit({ closeActive: false });
   if (!isBlank(doc)) {
     await stashCurrent();
     const t = makeTab();
@@ -346,7 +398,7 @@ function renderTabs() {
     el.title = t.path || 'Nouveau document';
     const name = document.createElement('span');
     name.className = 'tab-name';
-    name.textContent = fileName(t.path).replace(/\.(md|markdown|mdown|mkd|txt)$/i, '');
+    name.textContent = stripExt(fileName(t.path));
     const close = document.createElement('button');
     close.className = 'tab-close';
     close.title = 'Fermer (Ctrl+W)';
@@ -468,6 +520,8 @@ async function openPath(p) {
 
 /** Si l'affichage d'un document échoue, on repart sur un éditeur vide et utilisable. */
 async function recoverEditor() {
+  leaveCode();
+  doc.code = null;
   crepe = null;
   $('editor').innerHTML = '';
   doc.path = null;
@@ -535,9 +589,9 @@ async function save({ saveAs = false, silent = false } = {}) {
     if (!target) return false;
   }
   let md = currentMarkdown();
-  const relocated = await api.relocateImages({ markdown: md, docPath: target });
+  const relocated = doc.code ? md : await api.relocateImages({ markdown: md, docPath: target });
   try {
-    await api.writeFile(target, relocated);
+    await api.writeFile(target, doc.code && doc.eol === '\r\n' ? relocated.replace(/\n/g, '\r\n') : relocated);
   } catch (e) {
     api.showError('Échec de l’enregistrement.', `${target}\n\n${explainFsError(e)}`);
     return false;
@@ -545,7 +599,8 @@ async function save({ saveAs = false, silent = false } = {}) {
   const firstSave = doc.path !== target;
   doc.path = target;
   // Titre H1 modifié → le fichier prend le même nom
-  if (!firstSave && linkOn() && doc.titleLink) {
+  if (doc.code) doc.code = codeLang(target) || doc.code;
+  if (!firstSave && linkOn() && doc.titleLink && !doc.code) {
     const h = firstH1(md);
     const want = h && safeName(h);
     if (want && want !== baseName(target)) {
@@ -557,7 +612,7 @@ async function save({ saveAs = false, silent = false } = {}) {
         refreshTree();
       } catch (e) { console.warn('renommage d’après le titre impossible', e); }
     }
-  } else if (firstSave) doc.titleLink = titleMatchesName(md, target);
+  } else if (firstSave && !doc.code) doc.titleLink = titleMatchesName(md, target);
   if (relocated !== md) {
     // Les images collées avant le premier enregistrement ont été déplacées dans « assets ».
     md = relocated;
@@ -578,6 +633,7 @@ async function save({ saveAs = false, silent = false } = {}) {
 
 /* ---------- Mode source ---------- */
 async function toggleSource() {
+  if (doc.code) { toast(t('Les fichiers XML s’affichent toujours en mode source.')); return; }
   if (mode === 'visual') {
     const text = currentMarkdown();
     const top = $('scroller').scrollTop;
@@ -738,7 +794,7 @@ async function refreshTree() {
       row.draggable = true;
       const label = document.createElement('span');
       label.className = 'tree-label';
-      label.textContent = n.type === 'dir' ? n.name : n.name.replace(/\.(md|markdown|mdown|mkd)$/i, '');
+      label.textContent = n.type === 'dir' ? n.name : stripExt(n.name);
       const actions = document.createElement('span');
       actions.className = 'tree-actions';
       actions.innerHTML = `<button data-act="rename" title="Renommer">${ICON_EDIT}</button><button data-act="delete" title="Supprimer">${ICON_DEL}</button>`;
@@ -755,7 +811,12 @@ async function refreshTree() {
         parent.appendChild(wrap);
       } else {
         row.innerHTML = '<span class="twisty"></span>';
-        row.append(label, actions);
+        // petite étiquette discrète du type de fichier (md, txt, xml…)
+        const ext = extOf(n.name);
+        const tag = document.createElement('span');
+        tag.className = `tree-ext ext-${extFamily(n.name)}`;
+        tag.textContent = ext;
+        row.append(label, tag, actions);
         row.title = n.name;
         parent.appendChild(row);
       }
@@ -904,7 +965,7 @@ function afterPathChange(from, to) {
 async function deleteEntry(p, type) {
   const name = p.split(/[\\/]/).pop();
   const ok = await api.confirm(
-    type === 'dir' ? `Supprimer le dossier « ${name} » et tout son contenu ?` : `Supprimer « ${name.replace(/\.(md|markdown)$/i, '')} » ?`,
+    type === 'dir' ? `Supprimer le dossier « ${name} » et tout son contenu ?` : `Supprimer « ${stripExt(name)} » ?`,
     isVaultPath(p) ? 'Élément du coffre : il est effacé définitivement (pas de corbeille, pour ne rien laisser en clair).' : 'L’élément part dans la corbeille de Windows : vous pourrez le restaurer.',
     'Supprimer',
   );
@@ -987,6 +1048,62 @@ async function startScan(fromFile = false) {
   });
 }
 window.addEventListener('scribis-scan', () => startScan());
+
+/* ---------- Page de dessin : insérée dans la note comme image PNG (et modifiable ensuite) ---------- */
+// La page de dessin s'ouvre dans sa propre fenêtre (déplaçable sur un autre écran, plein écran).
+let drawSession = null; // { origin, edit }
+function startDrawing(edit = null) {
+  if (!needVisual()) return;
+  if (drawSession) {
+    if (edit) toast(t('Un dessin est déjà ouvert : insérez-le ou fermez-le d’abord.'), null, 4000);
+    api.openDrawWindow({}).catch(() => {});
+    return;
+  }
+  drawSession = { origin: doc, edit };
+  api.openDrawWindow({ edit }).catch((e) => { drawSession = null; toast(e.message || String(e), null, 5000); });
+}
+api.onDraw(async (what, payload) => {
+  const session = drawSession;
+  drawSession = null;
+  if (what !== 'insert' || !session) return;
+  const bytes = Uint8Array.from(atob(payload.b64), (c) => c.charCodeAt(0));
+  await insertDrawing(new Blob([bytes], { type: 'image/png' }), session);
+});
+async function insertDrawing(blob, { origin, edit }) {
+  try {
+    if (doc !== origin && tabs.includes(origin)) await switchTab(origin);
+    if (doc !== origin) { toast(t('Revenez sur la note d’origine pour mettre à jour le dessin.'), null, 5000); return; }
+    if (mode === 'source') await toggleSource();
+    const src = await uploadImage(new File([blob], 'dessin.png', { type: 'image/png' }));
+    const v = pmView();
+    if (!v) return;
+    let pos = null;
+    if (edit) v.state.doc.descendants((n, p) => { if (pos == null && n.type.name === 'image-block' && n.attrs.src === edit.src) pos = p; return pos == null; });
+    if (pos != null) {
+      // remplace l'image du dessin modifié, puis met l'ancien fichier à la corbeille
+      v.dispatch(v.state.tr.setNodeMarkup(pos, null, { ...v.state.doc.nodeAt(pos).attrs, src, alt: 'Dessin' }));
+      if (doc.path && !/^(data|https?|blob|asset):/i.test(edit.src) && !/^vault:/.test(doc.path)) {
+        const sep = doc.path.includes('\\') ? '\\' : '/';
+        let rel = edit.src;
+        try { rel = decodeURI(rel); } catch { /* tel quel */ }
+        const abs = /^([A-Za-z]:[\\/]|\/)/.test(rel) ? rel : doc.path.replace(/[\\/][^\\/]*$/, '') + sep + rel.replace(/\//g, sep);
+        if (api.removeAsset) api.removeAsset(abs).catch(() => {});
+      }
+    } else insertImageBlock(v, src, 'Dessin');
+    v.focus();
+    afterChange();
+  } catch (e) { toast(e.message || String(e), null, 5000); }
+}
+window.addEventListener('scribis-draw-edit', async (e) => {
+  const { src, url } = e.detail;
+  try {
+    const data = extractDrawing(await (await fetch(url)).arrayBuffer());
+    if (!data) { toast(t('Cette image n’a pas été faite avec la page de dessin de Scribis : elle ne peut pas être modifiée.'), null, 5000); return; }
+    startDrawing({ src, data });
+  } catch (err) { toast(err.message || String(err), null, 5000); }
+});
+window.addEventListener('scribis-draw', () => startDrawing());
+$('st-draw').onclick = () => startDrawing();
 $('st-scan').onclick = () => startScan();
 
 window.addEventListener('scribis-help', (e) => { if (e.detail === 'formulas') modal(FORMULAS_HTML); });
@@ -1310,6 +1427,10 @@ async function showHome() {
 }
 $('home-back').onclick = () => { hideHome(); pmView()?.focus(); };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('home').hidden && doc.path) hideHome(); });
+// fichier supprimé pendant que l'accueil est affiché : la liste se met à jour
+const refreshHome = () => { if (!$('home').hidden) showHome(); };
+window.addEventListener('focus', refreshHome);
+api.on('folder:changed', refreshHome);
 function hideHome() {
   body.classList.remove('home-open');
   $('home').hidden = true;
@@ -1581,7 +1702,7 @@ const find = setupFind({ getPmView: pmView, getCmView: sourceView, isSource: () 
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', (e) => {
   const files = [...(e.dataTransfer?.files || [])];
-  const md = files.find((f) => /\.(md|markdown|mdown|mkd|txt)$/i.test(f.name));
+  const md = files.find((f) => isOpenable(f.name));
   if (md) {
     e.preventDefault();
     e.stopPropagation();
@@ -1589,7 +1710,7 @@ window.addEventListener('drop', (e) => {
     if (p) openPath(p);
     else {
       // chemin inconnu (version PC actuelle) : la note s'ouvre comme un nouveau document, à enregistrer
-      md.text().then(async (text) => { await newDoc(); hideHome(); await loadDocument(null, text); toast(t('Note ouverte comme nouveau document : Fichier › Ouvrir pour la modifier sur place.'), null, 5000); });
+      md.text().then(async (text) => { await newDoc(); hideHome(); await loadDocument(null, text, md.name); toast(t('Note ouverte comme nouveau document : Fichier › Ouvrir pour la modifier sur place.'), null, 5000); });
     }
   } else if (!e.defaultPrevented && !e.target.closest('#editor')) e.preventDefault();
 }, true);
@@ -1654,12 +1775,13 @@ function focusPane(i) {
 }
 async function toggleSplit() {
   if (split) { await closeSplit({ closeActive: false }); return; }
+  if (doc.code) { toast(t('Le côte à côte n’est disponible que pour les notes.')); return; }
   if (!$('home').hidden) hideHome();
   if (mode === 'source') await toggleSource();
   updateDirty();
   // l'autre volet montre l'onglet suivant, ou un nouveau document
-  const i = tabs.indexOf(doc);
-  const next = tabs.length > 1 ? tabs[(i + 1) % tabs.length] : null;
+  const notes = tabs.filter((x) => x === doc || !x.code);
+  const next = notes.length > 1 ? notes[(notes.indexOf(doc) + 1) % notes.length] : null;
   panes[activePane].crepe = crepe;
   panes[activePane].tab = doc;
   split = true;
@@ -1830,7 +1952,7 @@ async function refreshHistory() {
   histPath = doc.path;
   histSel = null;
   panel.querySelector('.hp-preview').hidden = true;
-  panel.querySelector('.hp-doc').textContent = doc.path ? fileName(doc.path).replace(/\.(md|markdown|mdown|mkd|txt)$/i, '') : '';
+  panel.querySelector('.hp-doc').textContent = doc.path ? stripExt(fileName(doc.path)) : '';
   const list = panel.querySelector('.hp-list');
   if (!doc.path) { list.innerHTML = `<div class="hp-empty">${t('Enregistrez le document pour garder un historique de ses versions.')}</div>`; return; }
   let items = [];
@@ -2065,6 +2187,7 @@ async function handleMenu(command, payload) {
     case 'view:split': return toggleSplit();
     case 'notes:new': return notes.compose();
     case 'scan:start': return startScan();
+    case 'draw:new': return startDrawing();
     case 'scan:file': return startScan(true);
     case 'notes:show': return notes.showAll();
     case 'view:orientation': {
@@ -2100,7 +2223,7 @@ api.on('settings', async (s) => {
   settings = s;
   applySettingsToUi();
   if (themeChanged) {
-    if (mode === 'source') { const t = sourceText(); createSource($('source'), t, isDark(), afterChange); }
+    if (mode === 'source') { const t = sourceText(); createSource($('source'), t, isDark(), afterChange, doc.code); }
     else await rebuildEditor();
   }
 });

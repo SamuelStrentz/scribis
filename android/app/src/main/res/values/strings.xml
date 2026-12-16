@@ -4,4 +4,6 @@
     <string name="title_activity_main">Scribis</string>
     <string name="package_name">perso.scribis</string>
     <string name="custom_url_scheme">perso.scribis</string>
+    <string name="widget_label">Note Scribis</string>
+    <string name="widget_description">Affiche une note de votre choix, à la taille voulue</string>
 </resources>

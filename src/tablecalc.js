@@ -273,12 +273,13 @@ document.addEventListener('pointerdown', (e) => { if (menu && !e.target.closest(
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); }, true);
 document.addEventListener('wheel', (e) => { if (menu && !e.target.closest('.cell-menu')) closeMenu(); }, { passive: true });
 
-function showMenu(x, y, items) {
+export function showMenu(x, y, items) {
   closeMenu();
   menu = document.createElement('div');
   menu.className = 'cell-menu';
   for (const it of items) {
     if (it === '-') { menu.appendChild(Object.assign(document.createElement('div'), { className: 'sep' })); continue; }
+    if (it.note) { menu.appendChild(Object.assign(document.createElement('div'), { className: 'note', textContent: it.note })); continue; }
     const b = document.createElement('button');
     b.textContent = it.label;
     if (it.danger) b.classList.add('danger');

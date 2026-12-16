@@ -5,6 +5,7 @@ import 'katex/dist/katex.min.css';
 import '../src/styles/fonts.css';
 import '../src/styles/document.css';
 import '../src/styles/ui.css';
+import '../src/styles/themes.css';
 import './mobile.css';
 
 import { App } from '@capacitor/app';
@@ -23,7 +24,7 @@ import { toggleLinkCommand } from '@milkdown/kit/component/link-tooltip';
 import { imageBlockSchema } from '@milkdown/kit/component/image-block';
 import { undo as pmUndo, redo as pmRedo } from '@milkdown/kit/prose/history';
 
-import { createEditor, outdent, openHighlightPicker, ICON_UNDERLINE, ICON_HIGHLIGHT, ICON_RELIEF, ICON_BLUR } from '../src/editor.js';
+import { createEditor, outdent, openHighlightPicker, ICON_UNDERLINE, ICON_HIGHLIGHT, ICON_RELIEF, ICON_BLUR, insertImageBlock } from '../src/editor.js';
 import { toggleNamedMark, activeMarks } from '../src/marks.js';
 import { createSource, sourceView, sourceText, destroySource } from '../src/source.js';
 import { setupFind } from '../src/find.js';
@@ -35,10 +36,23 @@ import { createNotes } from '../src/notes.js';
 import '../src/styles/notes.css';
 import * as vault from './vault.js';
 import { scanReview, shrinkImage, cropImage, insertText } from '../src/scan.js';
+import { openDrawing } from '../src/draw.js';
+import { replyTo } from '../src/reply.js';
+import { THEMES, isDarkTheme, applyThemeAttrs } from '../src/themes.js';
+import { codeLang, isOpenable, stripExt, extOf, extFamily, isText } from '../src/doctypes.js';
+import { extract as extractDrawing } from '../src/draw/png.js';
 import { registerPlugin } from '@capacitor/core';
 
 // Lecture du texte des photos : ML Kit de Google, embarqué dans l'APK (android/…/ScribisOcrPlugin.java)
 const OcrNative = registerPlugin('ScribisOcr');
+// Widgets de l'écran d'accueil : dossier des notes, mise à jour après un enregistrement, note renommée
+const WidgetNative = registerPlugin('ScribisWidget');
+const widget = {
+  folder: () => { if (fs.isNative) WidgetNative.setFolder({ folder: notesFolder() }).catch(() => {}); },
+  timer: null,
+  refresh() { if (!fs.isNative) return; clearTimeout(this.timer); this.timer = setTimeout(() => WidgetNative.refresh().catch(() => {}), 1500); },
+  renamed: (from, to) => { if (fs.isNative && !vault.isVault(from)) WidgetNative.renamed({ from, to }).catch(() => {}); },
+};
 import { collectAligns, setAlign, currentAlign, ALIGNS, ALIGN_ICONS } from '../src/align.js';
 import { extractMeta, composeFront, emptyMeta, ACCENTS } from '../src/meta.js';
 import { MARKDOWN_HTML, FORMULAS_HTML } from '../src/help.js';
@@ -67,12 +81,12 @@ const makeTab = (extra = {}) => ({ id: ++tabSeq, path: null, uri: null, name: nu
 let doc = makeTab(); // document affiché (hors liste tant qu'aucune note n'est ouverte)
 const tabs = [];
 
-const isDark = () => settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+const isDark = () => isDarkTheme(settings.theme);
 const pmView = () => (crepe ? crepe.editor.action((ctx) => ctx.get(editorViewCtx)) : null);
 const run = (key, payload) => crepe && crepe.editor.action(callCommand(key, payload));
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-const noteName = (p) => (p ? fs.baseName(p).replace(/\.(md|markdown|mdown|mkd|txt)$/i, '') : 'Sans titre');
-const tabLabel = (t) => (t.path ? noteName(t.path) : (t.name || 'Sans titre').replace(/\.(md|markdown|mdown|mkd|txt)$/i, ''));
+const noteName = (p) => (p ? stripExt(fs.baseName(p)) : 'Sans titre');
+const tabLabel = (t) => (t.path ? noteName(t.path) : stripExt(t.name || 'Sans titre'));
 const notesFolder = () => settings.folder || `${storageRoot}/Documents/Scribis`;
 
 /* ---------- Lecture / écriture : dossier ou coffre chiffré (espace Privé) ---------- */
@@ -82,8 +96,7 @@ const dirOf = (p) => (vault.isVault(p) ? (p.includes('/', 7) ? p.slice(0, p.last
 
 /* ---------- Thème ---------- */
 function applyTheme() {
-  document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
-  if (settings.theme === 'mono') document.documentElement.dataset.mono = '1'; else delete document.documentElement.dataset.mono;
+  applyThemeAttrs(settings.theme);
   setLang(settings.lang || 'fr');
   SystemBars.setStyle({ style: isDark() ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
 }
@@ -100,7 +113,7 @@ function currentMarkdown() {
   if (mode === 'source') return sourceText();
   const md = crepe ? crepe.getMarkdown().replace(/!\[1\.00\]\(/g, '![](') : '';
   const front = composeFront(doc.front, liveMeta());
-  return front ? `${front.replace(/\n*$/, '\n')}\n${md}` : md;
+  return front && !isText(doc.path || doc.name) ? `${front.replace(/\n*$/, '\n')}\n${md}` : md;
 }
 const notes = createNotes({
   host: document.body,
@@ -138,7 +151,7 @@ async function uploadImage(file) {
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
   const ext = (file.name.match(/\.\w+$/) || ['.jpg'])[0].toLowerCase();
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-  const name = `image-${stamp}${ext}`;
+  const name = `${/^dessin/i.test(file.name || '') ? 'dessin' : 'image'}-${stamp}${ext}`;
   if (!doc.path) throw new Error('Enregistrez d’abord la note dans un dossier pour y ajouter des images.');
   // note du coffre : l'image est intégrée à la note (sinon elle resterait en clair à côté)
   if (vault.isVault(doc.path)) return `data:${file.type || 'image/jpeg'};base64,${btoa(bin)}`;
@@ -173,6 +186,7 @@ async function mountEditor(markdownBody, meta = emptyMeta()) {
   }
   $('editor').innerHTML = '';
   crepe = await createEditor({
+    textMenu: false,
     root: $('editor'),
     markdown: markdownBody,
     dark: isDark(),
@@ -199,6 +213,33 @@ async function remount() {
 
 async function loadDocument(path, content) {
   doc.disk = content;
+  doc.code = codeLang(path || doc.name);
+  if (doc.code) {
+    // fichier de code (XML…) : toujours en mode source, coloré, enregistré tel quel
+    if (mode === 'source') leaveSourceUi();
+    doc.path = path;
+    doc.front = '';
+    doc.meta = emptyMeta();
+    applyDocMeta();
+    doc.eol = /\r\n/.test(content) ? '\r\n' : '\n';
+    content = content.replace(/\r\n/g, '\n');
+    mode = 'source';
+    $('editor').hidden = true;
+    $('source').hidden = false;
+    body.classList.add('source-mode', 'code-mode');
+    tableUi.hide();
+    createSource($('source'), content, isDark(), afterChange, doc.code);
+    doc.saved = content;
+    doc.dirty = false;
+    doc.titleLink = false;
+    setSaveState('ok');
+    if (path) { settings.lastFile = path; saveSettings(); }
+    updateTitle();
+    renderTabs();
+    updateOutline();
+    markActiveFile();
+    return;
+  }
   const { front: rawFront, body: mdBody } = splitFrontMatter(content);
   const { front, meta } = extractMeta(rawFront);
   if (mode === 'source') leaveSourceUi();
@@ -236,15 +277,17 @@ function scheduleSave() {
 function saveNow() {
   clearTimeout(saveTimer);
   const t = doc;
-  if (!tabs.includes(t) || (!t.path && !t.uri) || !crepe) return saving;
+  if (!tabs.includes(t) || (!t.path && !t.uri) || (!crepe && !t.code)) return saving;
   const md = currentMarkdown();
   saving = saving.then(async () => {
     if (md === t.saved) return;
     try {
-      if (t.path) await writeNote(t.path, md);
-      else await fs.writeUri(t.uri, md);
+      const out = t.code && t.eol === '\r\n' ? md.replace(/\n/g, '\r\n') : md; // fins de ligne Windows gardées
+      if (t.path) await writeNote(t.path, out);
+      else await fs.writeUri(t.uri, out);
       t.saved = md;
       t.disk = md;
+      widget.refresh();
       t.dirty = t === doc ? currentMarkdown() !== md : false;
       setSaveState(t === doc && t.dirty ? 'dirty' : 'ok');
       scheduleSync();
@@ -263,10 +306,11 @@ function updateTitle() {
 function renderTabs() {
   const bar = $('tabbar');
   bar.innerHTML = '';
-  bar.hidden = tabs.length < 2;
+  bar.hidden = tabs.length < 2 && !drawing;
+  const drawOn = drawing && !drawing.ctl.el.hidden;
   for (const t of tabs) {
     const el = document.createElement('div');
-    el.className = `tab${t === doc ? ' active' : ''}`;
+    el.className = `tab${t === doc && !drawOn ? ' active' : ''}`;
     const name = document.createElement('span');
     name.className = 'tab-name';
     name.textContent = tabLabel(t);
@@ -276,7 +320,15 @@ function renderTabs() {
     close.textContent = '×';
     close.onclick = (e) => { e.stopPropagation(); queue(() => closeTab(t)); };
     el.append(name, close);
-    el.onclick = () => queue(() => switchTab(t));
+    el.onclick = () => { hideDrawing(); queue(() => switchTab(t)); };
+    bar.appendChild(el);
+  }
+  if (drawing) {
+    const el = document.createElement('div');
+    el.className = `tab tab-draw${drawOn ? ' active' : ''}`;
+    el.innerHTML = `<span class="tab-name">✎ ${tr('Dessin')}</span><button class="tab-close" aria-label="${tr('Fermer')}">×</button>`;
+    el.querySelector('.tab-close').onclick = (e) => { e.stopPropagation(); showDrawing(); drawing.ctl.el.querySelector('.dw-close').click(); };
+    el.onclick = showDrawing;
     bar.appendChild(el);
   }
   bar.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -287,12 +339,13 @@ const queue = (fn) => { busy = busy.then(fn).catch((e) => console.error(e)); ret
 
 /** Range la note affichée (enregistrée) avant d'en afficher une autre. */
 async function stash() {
-  if (!tabs.includes(doc) || !crepe) return;
-  if (mode === 'source') await toggleSource();
+  if (!tabs.includes(doc) || (!crepe && !doc.code)) return;
+  if (mode === 'source' && !doc.code) await toggleSource();
   await saveNow();
   await titleToName(doc);
   doc.text = currentMarkdown();
   doc.scroll = $('scroller').scrollTop;
+  if (doc.code) leaveSourceUi();
 }
 async function activate(t) {
   doc = t;
@@ -397,6 +450,7 @@ async function openPathNow(p) {
 const isInside = (p, dir) => p === dir || p.startsWith(`${dir}/`);
 /** Le document ouvert suit son fichier (ou son dossier parent) quand il change de chemin. */
 function afterPathChange(from, to) {
+  widget.renamed(from, to);
   for (const t of tabs) {
     if (t.path && isInside(t.path, from)) t.path = to + t.path.slice(from.length);
   }
@@ -537,7 +591,7 @@ async function walk(dir, depth = 0) {
     if (e.name.startsWith('.') || e.name === 'assets' || e.name.endsWith('.scribis-tmp')) continue;
     const p = fs.join(dir, e.name);
     if (e.dir) out.push({ type: 'dir', name: e.name, path: p, children: await walk(p, depth + 1) });
-    else if (MD_RE.test(e.name)) out.push({ type: 'file', name: e.name, path: p, mtime: e.mtime || 0 });
+    else if (isOpenable(e.name)) out.push({ type: 'file', name: e.name, path: p, mtime: e.mtime || 0 });
   }
   const coll = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
   return out.sort((a, b) => (a.type === b.type ? coll.compare(a.name, b.name) : a.type === 'dir' ? -1 : 1));
@@ -585,7 +639,10 @@ async function refreshTree() {
         parent.appendChild(wrap);
       } else {
         row.innerHTML = '<span class="twisty"></span>';
-        row.append(n.name.replace(MD_RE, ''));
+        const tag = document.createElement('span');
+        tag.className = `tree-ext ext-${extFamily(n.name)}`;
+        tag.textContent = extOf(n.name);
+        row.append(stripExt(n.name), tag);
         parent.appendChild(row);
       }
     }
@@ -748,7 +805,7 @@ function entryActions(row) {
     ${isDir ? `<button class="sheet-item" data-a="note">＋&nbsp; ${tr('Nouvelle note ici')}</button><button class="sheet-item" data-a="dir">＋&nbsp; ${tr('Nouveau dossier ici')}</button><div class="sheet-sep"></div>` : `<button class="sheet-item" data-a="open">${tr('Ouvrir')}</button>`}
     <button class="sheet-item" data-a="dup">⧉&nbsp; ${tr('Dupliquer')}</button>
     <button class="sheet-item" data-a="copy">⎘&nbsp; ${tr('Copier')}</button>
-    ${clipboardEntry ? `<button class="sheet-item" data-a="paste">📋&nbsp; Coller « ${fs.baseName(clipboardEntry.path).replace(MD_RE, '').replace(/</g, '&lt;')} »${isDir ? ' dans ce dossier' : ' à côté'}</button>` : ''}
+    ${clipboardEntry ? `<button class="sheet-item" data-a="paste">📋&nbsp; Coller « ${stripExt(fs.baseName(clipboardEntry.path)).replace(/</g, '&lt;')} »${isDir ? ' dans ce dossier' : ' à côté'}</button>` : ''}
     <button class="sheet-item" data-a="rename">✎&nbsp; ${tr('Renommer')}</button>
     <button class="sheet-item danger" data-a="delete">🗑&nbsp; ${tr('Supprimer')}</button>
     <p class="sheet-hint">Astuce : appui long puis glisser pour déplacer dans un dossier.</p>`);
@@ -811,7 +868,7 @@ const sideSearch = setupSideSearch({
       let text;
       try { text = await fs.readText(f.path); } catch { continue; }
       const r = searchInText(text, term);
-      const name = f.name.replace(MD_RE, '');
+      const name = stripExt(f.name);
       if (r.count) {
         const rel = fs.dirName(f.path).slice(notesFolder().length).replace(/^\//, '');
         out.push({ path: f.path, name, rel, count: r.count, hits: r.hits });
@@ -897,6 +954,7 @@ async function pickFolder() {
     };
     $('fold-ok').onclick = async () => {
       settings.folder = cur;
+      widget.folder();
       saveSettings();
       closeModal();
       await refreshTree();
@@ -935,6 +993,8 @@ const TOOLS = [
   ['table', I('<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10M15 9.5v10"/>'), 'Tableau'],
   ['math', I('<path d="M18 5H7l5 7-5 7h11"/>'), 'Formule'],
   ['image', I('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8"/>'), 'Image'],
+  ['reply', I('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5V20"/>'), 'Répondre'],
+  ['draw', I('<path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/>'), 'Dessin'],
   ['scan', I('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9.5h8M8 12h8M8 14.5h5"/>'), 'Scanner du texte'],
   ['hr', I('<path d="M4 12h16"/>'), 'Ligne horizontale'],
   ['align', ALIGN_ICONS.left, 'Alignement'],
@@ -968,6 +1028,8 @@ function tool(t, v) {
     case 'nextcell': // comme Tab : case suivante, nouvelle ligne depuis la dernière case
       return v.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', keyCode: 9, bubbles: true, cancelable: true }));
     case 'scan': return startScan();
+    case 'draw': return startDrawing();
+    case 'reply': { const v = pmView(); if (v && !replyTo(v)) toast(tr('Placez le curseur dans un paragraphe ou une liste pour y répondre.'), 3500); return; }
     case 'heading': { const l = headingLevel(v); return run(wrapInHeadingCommand.key, l === 0 ? 1 : l >= 3 ? 0 : l + 1); }
     case 'strong': return run(toggleStrongCommand.key);
     case 'em': return run(toggleEmphasisCommand.key);
@@ -1080,9 +1142,10 @@ function leaveSourceUi() {
   mode = 'visual';
   $('source').hidden = true;
   $('editor').hidden = false;
-  body.classList.remove('source-mode');
+  body.classList.remove('source-mode', 'code-mode');
 }
 async function toggleSource() {
+  if (doc.code) { toast(tr('Les fichiers XML s’affichent toujours en mode source.')); return; }
   if (mode === 'visual') {
     const text = currentMarkdown();
     mode = 'source';
@@ -1142,6 +1205,57 @@ function sheet(html) {
 }
 const closeSheet = () => { $('sheet').hidden = true; };
 $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+
+/* ---------- Page de dessin : ouverte comme un onglet, insérée dans la note en PNG (et modifiable ensuite) ---------- */
+let drawing = null; // { ctl, origin }
+function startDrawing(edit = null) {
+  if (drawing) { showDrawing(); return; }
+  if (mode !== 'visual' || !crepe) return;
+  pmView()?.dom.blur();
+  const origin = doc;
+  const ctl = openDrawing({
+    mode: 'tab',
+    initial: edit && edit.data,
+    onInsert: async (blob) => {
+      try {
+        if (doc !== origin && tabs.includes(origin)) await queue(() => switchTab(origin));
+        if (doc !== origin) return;
+        const src = await uploadImage(new File([blob], 'dessin.png', { type: 'image/png' }));
+        const v = pmView();
+        if (!v) return;
+        let pos = null;
+        if (edit) v.state.doc.descendants((n, p) => { if (pos == null && n.type.name === 'image-block' && n.attrs.src === edit.src) pos = p; return pos == null; });
+        if (pos != null) {
+          v.dispatch(v.state.tr.setNodeMarkup(pos, null, { ...v.state.doc.nodeAt(pos).attrs, src, alt: 'Dessin' }));
+          // l'ancienne image du dessin est supprimée (elle est remplacée)
+          if (doc.path && !vault.isVault(doc.path) && /^assets\/dessin-[^/]+\.png$/i.test(edit.src)) fs.remove(fs.join(fs.dirName(doc.path), edit.src)).catch(() => {});
+        } else insertImageBlock(v, src, 'Dessin');
+        afterChange();
+      } catch (e) { toast(tr(e.message || String(e)), 5000); }
+    },
+    onClose: () => { drawing = null; renderTabs(); },
+  });
+  drawing = { ctl, origin };
+  renderTabs();
+}
+function showDrawing() {
+  if (!drawing) return;
+  hideHome();
+  drawing.ctl.show();
+  renderTabs();
+}
+function hideDrawing() {
+  if (drawing && !drawing.ctl.el.hidden) { drawing.ctl.hide(); renderTabs(); }
+}
+window.addEventListener('scribis-draw-edit', async (e) => {
+  const { src, url } = e.detail;
+  if (drawing) { showDrawing(); toast(tr('Un dessin est déjà ouvert : insérez-le ou fermez-le d’abord.'), 4000); return; }
+  try {
+    const data = extractDrawing(await (await fetch(url)).arrayBuffer());
+    if (!data) { toast(tr('Cette image n’a pas été faite avec la page de dessin de Scribis : elle ne peut pas être modifiée.'), 5000); return; }
+    startDrawing({ src, data });
+  } catch (err) { toast(tr(err.message || String(err)), 5000); }
+});
 
 /* ---------- Scanner du texte : photo → lecture → relecture → insertion ---------- */
 function pickPhoto(camera) {
@@ -1242,12 +1356,14 @@ $('side-panel').addEventListener('click', (e) => {
 async function openSettings() {
   pmView()?.dom.blur();
   const themes = [['system', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre'], ['mono', 'Mono']];
+  const palettes = THEMES.filter((th) => th.palette);
   const langs = [['fr', 'Français'], ['en', 'English'], ['ja', '日本語']];
   const vs = await vault.status(notesFolder()).catch(() => ({ exists: false, unlocked: false }));
   sheet(`
     <div class="sheet-title">${tr('Paramètres')}</div>
     <div class="sheet-title">${tr('Thème')}</div>
     <div class="sheet-seg">${themes.map(([k, l]) => `<button data-theme="${k}" class="${settings.theme === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
+    <div class="sheet-themes">${palettes.map((th) => `<button data-theme="${th.id}" class="${settings.theme === th.id ? 'on' : ''}" style="--tb:${th.bg};--ti:${th.ink}"><span class="th-chip">Aa</span>${tr(th.label)}</button>`).join('')}</div>
     <div class="sheet-title">${tr('Langue')}</div>
     <div class="sheet-seg no-i18n">${langs.map(([k, l]) => `<button data-lang="${k}" class="${(settings.lang || 'fr') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="sheet-sep"></div>
@@ -1282,7 +1398,7 @@ async function openSettings() {
       saveSettings();
       applyTheme();
       closeSheet();
-      if (mode === 'source') createSource($('source'), sourceText(), isDark(), afterChange);
+      if (mode === 'source') createSource($('source'), sourceText(), isDark(), afterChange, doc.code);
       else await remount();
     };
   });
@@ -1483,6 +1599,8 @@ App.addListener('backButton', () => {
   if (body.classList.contains('panel-open')) return closePanel();
   if (document.querySelector('.note-compose')) return document.querySelector('.note-compose .nc-close').click();
   if (document.querySelector('.scan-review')) return document.querySelector('.scan-review .sr-x').click();
+  if (document.querySelector('.draw-page:not([hidden])')) return document.querySelector('.draw-page .dw-close').click();
+  if (document.querySelector('.scan-crop')) return document.querySelector('.scan-crop [data-a="cancel"], .scan-crop [data-a="retake"]').click();
   if (!$('findbar').hidden) return find.close();
   if (mode === 'source') return toggleSource();
   if ($('home').hidden) { saveNow(); return showHome(); }
@@ -1676,6 +1794,7 @@ const fmtDate = (ms) => {
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 };
 async function showHome() {
+  hideDrawing();
   closeDrawer();
   pmView()?.dom.blur();
   const files = flatten(await walk(notesFolder())).sort((a, b) => b.mtime - a.mtime).slice(0, 20);
@@ -1716,7 +1835,7 @@ async function browseFile() {
   const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const render = async () => {
     let entries = [];
-    try { entries = (await fs.list(cur)).filter((e) => !e.name.startsWith('.') && (e.dir || MD_RE.test(e.name))); } catch { /* illisible */ }
+    try { entries = (await fs.list(cur)).filter((e) => !e.name.startsWith('.') && (e.dir || isOpenable(e.name))); } catch { /* illisible */ }
     const coll = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' });
     entries.sort((a, b) => (a.dir === b.dir ? coll.compare(a.name, b.name) : a.dir ? -1 : 1));
     const up = cur !== storageRoot ? '<button data-up="1">⬑ Dossier parent</button>' : '';
@@ -1734,6 +1853,12 @@ async function browseFile() {
 
 /* ---------- « Ouvrir avec Scribis » depuis une autre appli ---------- */
 async function openExternalUri(url) {
+  // note affichée par un widget : scribis://open?path=…
+  if (url && /^scribis:/i.test(url)) {
+    const p = new URL(url).searchParams.get('path');
+    if (p) await openPath(p);
+    return;
+  }
   if (!url || !/^(content|file):/i.test(url)) return;
   try {
     const r = await fs.openUri(url);
@@ -1754,6 +1879,7 @@ App.addListener('appUrlOpen', (e) => openExternalUri(e.url)).catch(() => {});
   showTab(settings.tab || 'files');
   await ensureAccess();
   try { await fs.mkdir(notesFolder()); } catch { /* existe déjà */ }
+  widget.folder();
   await mountEditor(''); // éditeur prêt en arrière-plan
   const launch = fs.isNative ? await App.getLaunchUrl().catch(() => null) : null;
   if (launch && launch.url) await openExternalUri(launch.url);

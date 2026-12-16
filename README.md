@@ -58,6 +58,15 @@ Sans rien installer : sur GitHub, onglet **Actions** → **Version Windows** →
 - `src/layout.js` : canevas de blocs et Kanban
 - `src/notes.js` + `src/styles/notes.css` : pense-bêtes (colonne de droite, bulles sous la barre du haut)
 - `src/imgframe.js` : cadrage, largeur et alignement des images
+- `src/draw.js` + `src/styles/draw.css` : page de dessin (dessin libre, blocs de diagramme, connecteurs, texte), insérée en PNG
+- `src/draw/render.js` : tracé des formes, des connecteurs à angles droits et de la grille ; `src/draw/png.js` : éléments du dessin gardés dans le PNG pour le modifier
+- `src/draw/rich.js` : texte mis en forme du dessin (édition et tracé)
+- `src/draw.html` + `src/draw-window.js` : fenêtre de dessin à part de la version PC
+- `src/doctypes.js` : types de fichiers ouverts (Markdown, texte, XML en mode source)
+- `src/themes.js` + `src/styles/themes.css` : thèmes (dont les six thèmes sobres)
+- `android/.../ScribisNoteWidget.java`, `ScribisWidgetService.java`, `ScribisWidgetConfig.java`, `ScribisWidgetPlugin.java` : widget « Note » de l'écran d'accueil
+- `src/reply.js` : « Répondre » (citation du bloc d'origine au-dessus de la réponse)
+- `src/findmarks.js` : marques de couleur de la recherche (Marquer tout)
 - `src/scan.js` + `src/styles/scan.css` : scanner du texte (préparation de l'image, fenêtre de relecture, insertion)
 - `src/icons.js` : icônes (tracés Lucide, licence ISC dans `src/icons-LICENCE-lucide.txt`)
 - `src/i18n.js` + `src/i18n/*.json` : langues (le texte français sert de clé)

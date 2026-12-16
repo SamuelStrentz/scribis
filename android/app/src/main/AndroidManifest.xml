@@ -50,6 +50,40 @@
                 <data android:pathPattern=".*\\.markdown" />
             </intent-filter>
 
+            <!-- ouverture d'une note depuis le widget : scribis://open?path=… -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="scribis" android:host="open" />
+            </intent-filter>
+
+        </activity>
+
+        <!-- Widget « Note » : une note au choix, taille libre -->
+        <receiver
+            android:name=".ScribisNoteWidget"
+            android:label="@string/widget_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/scribis_note_widget" />
+        </receiver>
+        <service
+            android:name=".ScribisWidgetService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
+        <activity
+            android:name=".ScribisWidgetConfig"
+            android:theme="@style/WidgetConfigTheme"
+            android:label="@string/widget_label"
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
         </activity>
 
         <provider

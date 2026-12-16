@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { ocrFiles } from './vite.ocr-files.mjs';
 
@@ -14,6 +15,8 @@ export default defineConfig({
     emptyOutDir: true,
     chunkSizeWarningLimit: 4000,
     target: 'chrome120',
+    // fenêtre principale + fenêtre de dessin (à part, déplaçable sur un autre écran)
+    rollupOptions: { input: { main: fileURLToPath(new URL('./src/index.html', import.meta.url)), draw: fileURLToPath(new URL('./src/draw.html', import.meta.url)) } },
   },
   server: { port: 5173, strictPort: true },
 });

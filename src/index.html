@@ -50,18 +50,34 @@
         </div>
         <div id="findbar" hidden>
           <div class="fb-row">
+            <button id="find-expand" class="fb-expand" title="Afficher le remplacement (Ctrl+H)"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <input id="find-input" type="text" placeholder="Rechercher" spellcheck="false" />
             <span id="find-count"></span>
             <button id="find-case" class="fb-toggle" title="Respecter la casse">Aa</button>
+            <button id="find-word" class="fb-toggle" title="Mot entier uniquement">ab|</button>
             <button id="find-regex" class="fb-toggle" title="Expression régulière">.*</button>
+            <button id="find-insel" class="fb-toggle" title="Dans la sélection uniquement"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 4h11M2.5 8h7M2.5 12h9" stroke-linecap="round"/><rect x="1" y="6" width="10.5" height="4" rx="1" stroke-dasharray="2 1.5"/></svg></button>
             <button id="find-prev" title="Précédent (Maj+Entrée)">↑</button>
             <button id="find-next" title="Suivant (Entrée)">↓</button>
             <button id="find-close" title="Fermer (Échap)">✕</button>
           </div>
           <div class="fb-row" id="replace-row" hidden>
+            <span class="fb-indent"></span>
             <input id="replace-input" type="text" placeholder="Remplacer par" spellcheck="false" />
-            <button id="replace-one">Remplacer</button>
-            <button id="replace-all">Tout</button>
+            <button id="replace-one" title="Remplacer l’occurrence en cours (Entrée)">Remplacer</button>
+            <button id="replace-all" title="Remplacer toutes les occurrences (Ctrl+Entrée)">Tout remplacer</button>
+          </div>
+          <div class="fb-row fb-tools">
+            <span class="fb-indent"></span>
+            <button id="find-count-btn" title="Compter les occurrences">Compter</button>
+            <span class="fb-sep"></span>
+            <span class="fb-label">Marquer</span>
+            <button class="fm-dot fm-jaune" data-mark="jaune" title="Marquer tout en jaune"></button>
+            <button class="fm-dot fm-vert" data-mark="vert" title="Marquer tout en vert"></button>
+            <button class="fm-dot fm-bleu" data-mark="bleu" title="Marquer tout en bleu"></button>
+            <button class="fm-dot fm-rose" data-mark="rose" title="Marquer tout en rose"></button>
+            <button class="fm-dot fm-orange" data-mark="orange" title="Marquer tout en orange"></button>
+            <button id="find-unmark" title="Effacer toutes les marques">Effacer</button>
           </div>
         </div>
 
@@ -98,6 +114,7 @@
           <div class="st-left">
             <button id="st-sidebar" title="Barre latérale (Ctrl+Maj+L)">☰</button>
             <button id="st-source" title="Mode source (Ctrl+/)">&lt;/&gt;</button>
+            <button id="st-draw" title="Nouveau dessin (Ctrl+Maj+D)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></button>
             <button id="st-scan" title="Scanner du texte à l’écran (Ctrl+Maj+J)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9.5h8M8 12h8M8 14.5h5"/></svg></button>
             <span id="st-file"></span>
           </div>

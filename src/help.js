@@ -51,7 +51,7 @@ ${rows([
 ${rows([
   ['Barre latérale', 'Ctrl+Maj+L'], ['Plan / Fichiers', 'Ctrl+Maj+1 / Ctrl+Maj+2'], ['Mode source', 'Ctrl+/'],
   ['Mode concentration', 'F8'], ['Mode machine à écrire', 'F9'], ['Plein écran', 'F11'],
-  ['Écran partagé (deux documents)', 'Ctrl+Alt+S'], ['Page en portrait / paysage', 'Affichage › Orientation de la page'], ['Pense-bête', 'Ctrl+Maj+N'], ['Scanner du texte à l’écran', 'Ctrl+Maj+J'], ['Paramètres', 'Ctrl+,'], ['Historique des versions', 'icône ⓘ en haut à droite'], ['Largeur de la page', 'icône ↔ en haut à droite'],
+  ['Écran partagé (deux documents)', 'Ctrl+Alt+S'], ['Page en portrait / paysage', 'Affichage › Orientation de la page'], ['Pense-bête', 'Ctrl+Maj+N'], ['Nouveau dessin', 'Ctrl+Maj+D'], ['Scanner du texte à l’écran', 'Ctrl+Maj+J'], ['Paramètres', 'Ctrl+,'], ['Historique des versions', 'icône ⓘ en haut à droite'], ['Largeur de la page', 'icône ↔ en haut à droite'],
   ['Zoom avant / arrière / normal', 'Ctrl+Maj+= / Ctrl+Maj+- / Ctrl+Maj+0'],
 ])}`;
 

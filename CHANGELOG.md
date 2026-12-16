@@ -8,6 +8,54 @@
 - Piste : export PDF avec en-tête et pied de page sur Android
 - Piste : redimensionnement de la hauteur des lignes de tableau
 - Piste : table des matières automatique et modèles de texte réutilisables
+- Piste : autres fichiers de code et fichiers .log en mode source coloré
+
+## 1.9.4 — 2026-12-16 — Widget et thèmes sobres
+### Nouveautés
+- Android : widget « Note Scribis » pour l'écran d'accueil, qui affiche la note de votre choix
+- Widget redimensionnable librement, du plus petit carré au plein écran ; le texte défile, le titre se masque quand le widget est très bas
+- Widget : titres, listes, cases à cocher, citations, gras, italique et code affichés simplement ; un appui ouvre la note dans Scribis
+- Widget : choix de la note (avec recherche) et de son thème à l'ajout, puis par un appui long « Reconfigurer » ; il se met à jour à chaque enregistrement et suit la note renommée ou déplacée
+- Six thèmes sobres pour l'appli (PC et Android) et le widget : Blanc pur, Papier et Brume en clair, Graphite, Encre et Nuit en sombre
+
+## 1.9.2 — 2026-12-16 — Fenêtre de dessin, XML et texte
+### Nouveautés
+- Dessin (PC) : la page de dessin s'ouvre dans sa propre fenêtre, déplaçable sur un autre écran, avec un bouton plein écran (F11)
+- Dessin : repères d'alignement pendant un déplacement : centre et quarts de la feuille, centres et bords des autres formes (Alt : sans repère)
+- Dessin : Ctrl maintenu pour déplacer un élément quel que soit l'outil choisi ; en relâchant Ctrl, on retrouve l'outil
+- Dessin : traits plus fins et gris anthracite, contours et flèches légèrement transparents, texte des formes plus petit
+- Dessin : mise en forme du texte des formes et des zones de texte, comme dans la note : gras, italique, souligné, barré, code, surlignage, couleur, relief, flou, alignement (Ctrl+B, Ctrl+I, Ctrl+U)
+- Ouverture des fichiers .txt, affichés comme une note et enregistrés sans réglages en tête
+- Ouverture des fichiers .xml (et .xsd, .xsl, .xslt), toujours en mode source, colorés comme dans Notepad++, avec numéros de ligne et repli des balises ; fins de ligne Windows conservées
+- Barre latérale : petite étiquette discrète du type de fichier après chaque nom (md, txt, xml), en teintes pastel
+
+## 1.9.1 — 2026-12-16 — Diagrammes et réponses
+### Nouveautés
+- Dessin : sur PC, la page de dessin s'ouvre dans une fenêtre par-dessus la note ; sur Android, dans un onglet à part (fermeture par sa croix)
+- Dessin : bouton « Modifier le dessin » au survol d'un dessin inséré, qui le rouvre avec tous ses éléments ; « Mettre à jour » remplace l'image
+- Dessin : grille affichable et aimantée (bouton Grille), absente de l'image insérée
+- Dessin : blocs de diagramme (processus, début / fin, décision, données, document, note, ellipse, rond, triangle, hexagone) et formes informatiques (base de données, serveur, nuage, utilisateur, écran, accolades)
+- Dessin : rotation libre des formes par la poignée du haut (Maj : pas de 15°), ou de 90° par le clic droit
+- Dessin : quatre points de liaison au survol d'une forme ; un clic crée le bloc suivant relié par une flèche, un glissé tire une flèche qui s'accroche à la forme visée
+- Dessin : flèches à angles droits suivant la grille, qui restent reliées aux formes déplacées et passent toujours derrière elles
+- Dessin : texte dans les formes au double clic (ou en tapant sur une forme sélectionnée), légende grisée sous la forme par le clic droit (appui long sur Android)
+- Dessin : menu du clic droit (texte, légende, rotation, premier plan, arrière-plan, dupliquer, supprimer), Ctrl+D pour dupliquer, flèches du clavier pour déplacer
+- Répondre à un paragraphe ou à une liste (clic droit sur PC, bouton de la barre d'outils sur Android) : le bloc d'origine s'affiche en petit dans un encadré estompé, la réponse s'écrit dessous
+- PC : Maj + clic droit garde le menu habituel (correcteur d'orthographe)
+
+### Correctifs
+- Les fichiers supprimés ou déplacés disparaissent des fichiers récents (accueil et menu Fichier)
+
+## 1.9.0 — 2026-12-15 — Dessin et recherche avancée
+### Nouveautés
+- Page de dessin (bouton de la barre d'outils, Ctrl+Maj+D, menu Mise en page ou /) : « Insérer » ajoute le dessin à la note en image PNG, recadrée autour du dessin
+- Dessin libre avec quatre mines : standard, crayon papier, stylo et stylo plume ; épaisseur, intensité, couleurs et pression du stylet
+- Formes (rectangle, carré, rectangle arrondi, ellipse, rond, triangle, losange, hexagone, étoile), avec ou sans remplissage
+- Connecteurs : flèche, flèche double sens, ligne, flèche en pointillés, flèche coudée
+- Zones de texte en six tailles, modifiables d'un double clic
+- Outil de sélection pour déplacer et redimensionner chaque élément, gomme, annuler et rétablir
+- Recherche (Ctrl+F) façon Notepad++ : mot entier, dans la sélection, Compter, Tout remplacer
+- Marquer toutes les occurrences en cinq couleurs, marques conservées pendant la saisie jusqu'à « Effacer »
 
 ## 1.8.3 — 2026-12-14 — Recadrage avant lecture
 ### Nouveautés

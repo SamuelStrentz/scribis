@@ -98,6 +98,27 @@ export function setupImageUi({ scroller, getView, touch = false }) {
   btn.tabIndex = -1;
   btn.hidden = true;
   scroller.appendChild(btn);
+  // dessin de Scribis : bouton pour le rouvrir et le modifier
+  const edit = document.createElement('button');
+  edit.className = 'img-frame-btn img-draw-btn';
+  edit.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13.5l.8-3.2L11 2.6a1.5 1.5 0 0 1 2.1 0l.3.3a1.5 1.5 0 0 1 0 2.1L5.7 12.7z"/><path d="M9.8 3.8l2.4 2.4"/></svg>';
+  edit.title = t('Modifier le dessin');
+  edit.tabIndex = -1;
+  edit.hidden = true;
+  scroller.appendChild(edit);
+  edit.addEventListener('mousedown', (e) => e.preventDefault());
+  edit.onclick = () => {
+    const v = getView();
+    if (!v || !cur) return;
+    const pos = posOfImage(v, cur);
+    if (pos == null) return;
+    const img = cur.querySelector('img[src]');
+    window.dispatchEvent(new CustomEvent('scribis-draw-edit', { detail: { src: v.state.doc.nodeAt(pos).attrs.src, url: img ? img.currentSrc || img.src : '' } }));
+  };
+  const isDrawing = (block) => {
+    const img = block.querySelector('img[src]');
+    return !!img && (img.getAttribute('alt') === 'Dessin' || /(^|\/)dessin-[^/]*\.png$/i.test(img.getAttribute('src') || ''));
+  };
   let cur = null;
   let pop = null;
   const closePop = () => { if (pop) { pop.remove(); pop = null; } };
@@ -110,6 +131,9 @@ export function setupImageUi({ scroller, getView, touch = false }) {
     btn.style.left = `${r.right - s.left - 34}px`;
     btn.style.top = `${r.top - s.top + scroller.scrollTop + 8}px`;
     btn.hidden = false;
+    edit.hidden = !isDrawing(block);
+    edit.style.left = `${r.right - s.left - 66}px`;
+    edit.style.top = btn.style.top;
     cur = block;
   };
   btn.addEventListener('mousedown', (e) => e.preventDefault());
@@ -155,19 +179,19 @@ export function setupImageUi({ scroller, getView, touch = false }) {
     const refresh = () => {
       const v = getView();
       const sel = v && v.state.selection;
-      if (!sel || !sel.node || sel.node.type.name !== 'image-block') { btn.hidden = true; return; }
+      if (!sel || !sel.node || sel.node.type.name !== 'image-block') { btn.hidden = true; edit.hidden = true; return; }
       const dom = v.nodeDOM(sel.from);
-      if (dom) place(dom); else btn.hidden = true;
+      if (dom) place(dom); else { btn.hidden = true; edit.hidden = true; }
     };
     scroller.addEventListener('scroll', () => requestAnimationFrame(refresh), { passive: true });
     return { refresh: () => requestAnimationFrame(refresh) };
   }
   scroller.addEventListener('mousemove', (e) => {
-    if (e.target === btn || btn.contains(e.target)) return;
+    if (e.target === btn || btn.contains(e.target) || e.target === edit || edit.contains(e.target)) return;
     const block = e.target.closest && e.target.closest('.milkdown-image-block');
     if (block && block.querySelector('img[src]')) place(block);
-    else if (!pop) btn.hidden = true;
+    else if (!pop) { btn.hidden = true; edit.hidden = true; }
   });
-  scroller.addEventListener('mouseleave', () => { if (!pop) btn.hidden = true; });
+  scroller.addEventListener('mouseleave', () => { if (!pop) { btn.hidden = true; edit.hidden = true; } });
   return { refresh: () => {} };
 }

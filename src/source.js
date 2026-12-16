@@ -1,10 +1,11 @@
 // Mode source : CodeMirror sur le texte Markdown brut.
-import { EditorView, keymap, drawSelection, highlightActiveLine } from '@codemirror/view';
+import { EditorView, keymap, drawSelection, highlightActiveLine, lineNumbers, highlightActiveLineGutter } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo } from '@codemirror/commands';
-import { syntaxHighlighting, defaultHighlightStyle, HighlightStyle } from '@codemirror/language';
+import { syntaxHighlighting, defaultHighlightStyle, HighlightStyle, foldGutter, bracketMatching, foldKeymap } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { xml } from '@codemirror/lang-xml';
 import { languages } from '@codemirror/language-data';
 import { search } from '@codemirror/search';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -24,7 +25,36 @@ const mdStyle = HighlightStyle.define([
   { tag: t.quote, color: 'var(--text-soft)' },
 ]);
 
-export function createSource(parent, text, dark, onChange) {
+// XML coloré comme dans Notepad++ : balises en bleu, attributs en rouge, valeurs en violet, commentaires en vert
+const xmlLight = HighlightStyle.define([
+  { tag: [t.tagName, t.angleBracket], color: '#0000ff' },
+  { tag: t.attributeName, color: '#ff0000' },
+  { tag: t.attributeValue, color: '#8000ff', fontWeight: '600' },
+  { tag: t.comment, color: '#008000' },
+  { tag: [t.processingInstruction, t.documentMeta], color: '#c40000' },
+  { tag: t.character, color: '#e8590c' },
+  { tag: t.special(t.string), color: '#555', fontStyle: 'italic' },
+  { tag: t.invalid, color: '#fff', backgroundColor: '#e5484d' },
+  { tag: t.content, color: '#1f2328' },
+]);
+const xmlDark = HighlightStyle.define([
+  { tag: [t.tagName, t.angleBracket], color: '#6cb6ff' },
+  { tag: t.attributeName, color: '#ff7b72' },
+  { tag: t.attributeValue, color: '#d2a8ff', fontWeight: '600' },
+  { tag: t.comment, color: '#7ee787' },
+  { tag: [t.processingInstruction, t.documentMeta], color: '#ffa198' },
+  { tag: t.character, color: '#ffa657' },
+  { tag: t.special(t.string), color: '#aaa', fontStyle: 'italic' },
+  { tag: t.invalid, color: '#fff', backgroundColor: '#b62324' },
+  { tag: t.content, color: '#d6d9de' },
+]);
+/** Langage du mode source : Markdown (notes) ou un langage de code (fichiers .xml…) */
+function language(lang, dark) {
+  if (lang === 'xml') return [xml(), syntaxHighlighting(dark ? xmlDark : xmlLight), EditorView.contentAttributes.of({ spellcheck: 'false' })];
+  return [markdown({ base: markdownLanguage, codeLanguages: languages }), syntaxHighlighting(mdStyle), EditorView.lineWrapping];
+}
+
+export function createSource(parent, text, dark, onChange, lang = null) {
   destroySource();
   view = new EditorView({
     parent,
@@ -34,13 +64,12 @@ export function createSource(parent, text, dark, onChange) {
         history(),
         drawSelection(),
         highlightActiveLine(),
-        EditorView.lineWrapping,
-        markdown({ base: markdownLanguage, codeLanguages: languages }),
-        syntaxHighlighting(mdStyle),
+        lang ? [lineNumbers(), foldGutter(), bracketMatching(), highlightActiveLineGutter()] : [],
+        language(lang, dark),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         dark ? oneDark : [],
         search({ top: true }),
-        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+        keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, indentWithTab]),
         EditorState.tabSize.of(4),
         EditorView.updateListener.of((u) => { if (u.docChanged) onChange(u.state.doc.toString()); }),
       ],

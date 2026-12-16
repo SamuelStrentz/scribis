@@ -204,6 +204,21 @@ function enhanceHtml(html, meta = {}) {
     span.className = `cb cb-${inp.dataset.etat === 'annule' ? 'annule' : inp.hasAttribute('checked') ? 'oui' : 'non'}`;
     inp.replaceWith(span);
   });
+  // réponses (citations qui commencent par ↩)
+  root.querySelectorAll('blockquote').forEach((q) => {
+    const p = q.firstElementChild;
+    if (!p || p.tagName !== 'P' || !p.textContent.startsWith('↩')) return;
+    q.classList.add('reponse');
+    if (p.textContent.trim() === '↩') p.classList.add('reply-solo');
+    const first = p.firstChild;
+    if (first && first.nodeType === 3) {
+      first.nodeValue = first.nodeValue.slice(1);
+      const mark = dom.createElement('span');
+      mark.className = 'reply-mark';
+      mark.textContent = '↩';
+      p.insertBefore(mark, first);
+    }
+  });
   // cadrage des images réglé dans Scribis
   const frames = meta.images || {};
   root.querySelectorAll('img[src]').forEach((img) => {

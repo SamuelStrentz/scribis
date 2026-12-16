@@ -18,12 +18,33 @@ fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
 
-const MD_EXT: [&str; 5] = ["md", "markdown", "mdown", "mkd", "txt"];
+const MD_EXT: [&str; 9] = ["md", "markdown", "mdown", "mkd", "txt", "xml", "xsd", "xsl", "xslt"];
 fn is_markdown(p: &Path) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
         .map(|e| MD_EXT.contains(&e.to_lowercase().as_str()))
         .unwrap_or(false)
+}
+
+/* ---------- Fenêtre de dessin ---------- */
+/// Fenêtre à part (déplaçable sur un autre écran, plein écran) ; affichée par la page une fois prête.
+#[tauri::command]
+async fn draw_window_open(app: AppHandle) -> Res<bool> {
+    if let Some(w) = app.get_webview_window("draw") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(false);
+    }
+    WebviewWindowBuilder::new(&app, "draw", WebviewUrl::App("draw.html".into()))
+        .title("Scribis — Dessin")
+        .inner_size(1180.0, 780.0)
+        .min_inner_size(640.0, 420.0)
+        .visible(false)
+        .disable_drag_drop_handler()
+        .build()
+        .map_err(err)?;
+    Ok(true)
 }
 
 /* ---------- État ---------- */
@@ -654,7 +675,16 @@ pub fn run() {
             let _ = w;
             Ok(())
         })
+        .on_window_event(|w, e| {
+            // fenêtre principale fermée : la fenêtre de dessin se ferme avec elle
+            if w.label() == "main" && matches!(e, tauri::WindowEvent::Destroyed) {
+                if let Some(d) = w.app_handle().get_webview_window("draw") {
+                    let _ = d.destroy();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            draw_window_open,
             fs_read_text, fs_read_b64, fs_write_text, fs_write_b64, fs_exists, fs_stat, fs_list, fs_mkdir,
             fs_rename, fs_copy, fs_remove, fs_trash, sync_scan, git_sha_b64, watch_files, watch_folder,
             app_paths, log_append, secret_set, secret_get, shell_open, reveal, pandoc_version, pandoc_run,

@@ -7,6 +7,7 @@
 // versions précédentes (Electron) et que la version Android. La clé n'est jamais écrite sur le disque.
 import * as fs from './fs.js';
 import * as path from './path.js';
+import { stripExt } from '../doctypes.js';
 
 const MAGIC = [83, 67, 82, 66, 49]; // 'SCRB1'
 const ITER = 600000;
@@ -279,7 +280,8 @@ export async function importPlain(from, destDir, { remove: del, isMarkdownPath }
     const r = f.rel ? `${target}/${f.rel}` : target;
     if (f.dir) { need().index.entries.push({ id: null, path: r, type: 'dir' }); continue; }
     const md = await fs.readText(f.abs);
-    await write(vp(r), await embedImages(md, path.dirname(f.abs)));
+    // images intégrées seulement pour les notes Markdown (un XML reste tel quel)
+    await write(vp(r), /\.(md|markdown|mdown|mkd|txt)$/i.test(f.abs) ? await embedImages(md, path.dirname(f.abs)) : md);
   }
   await saveIndex();
   if (del) await fs.remove(from);
@@ -330,7 +332,7 @@ export async function search() {
     if (e.type !== 'file') continue;
     let text;
     try { text = await read(vp(e.path)); } catch { continue; }
-    out.push({ path: vp(e.path), text, name: e.path.split('/').pop().replace(/\.(md|markdown|mdown|mkd|txt)$/i, ''), rel: `Privé${e.path.includes('/') ? `/${e.path.slice(0, e.path.lastIndexOf('/'))}` : ''}` });
+    out.push({ path: vp(e.path), text, name: stripExt(e.path.split('/').pop()), rel: `Privé${e.path.includes('/') ? `/${e.path.slice(0, e.path.lastIndexOf('/'))}` : ''}` });
   }
   return out;
 }

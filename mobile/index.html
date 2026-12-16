@@ -30,13 +30,25 @@
       </div>
       <div class="fb-row">
         <button id="find-case" class="fb-toggle" aria-label="Respecter la casse">Aa</button>
+        <button id="find-word" class="fb-toggle" aria-label="Mot entier uniquement">ab|</button>
         <button id="find-regex" class="fb-toggle" aria-label="Expression régulière">.*</button>
+        <button id="find-insel" class="fb-toggle" aria-label="Dans la sélection uniquement">Sél.</button>
         <button id="find-toggle-replace" class="fb-toggle">Remplacer…</button>
       </div>
       <div class="fb-row" id="replace-row" hidden>
         <input id="replace-input" type="text" placeholder="Remplacer par" spellcheck="false" />
         <button id="replace-one">Un</button>
         <button id="replace-all">Tout</button>
+      </div>
+      <div class="fb-row fb-tools">
+        <button id="find-count-btn">Compter</button>
+        <span class="fb-label">Marquer</span>
+        <button class="fm-dot fm-jaune" data-mark="jaune" aria-label="Marquer tout en jaune"></button>
+        <button class="fm-dot fm-vert" data-mark="vert" aria-label="Marquer tout en vert"></button>
+        <button class="fm-dot fm-bleu" data-mark="bleu" aria-label="Marquer tout en bleu"></button>
+        <button class="fm-dot fm-rose" data-mark="rose" aria-label="Marquer tout en rose"></button>
+        <button class="fm-dot fm-orange" data-mark="orange" aria-label="Marquer tout en orange"></button>
+        <button id="find-unmark">Effacer</button>
       </div>
     </div>
 

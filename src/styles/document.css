@@ -190,6 +190,31 @@
 :is(#editor, #editor2) .ProseMirror blockquote::before { display: none; }
 :is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote > :last-child { margin-bottom: 0; }
 :is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote p { line-height: 1.65; }
+/* Réponse : le bloc d'origine en petit, encadré et estompé, au-dessus de la réponse */
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote:is(.reply-quote, .reponse) {
+  font-size: 0.84em;
+  font-style: normal;
+  padding: 0.45em 0.9em 0.5em;
+  margin-bottom: 0.35em;
+  color: var(--text-soft);
+  opacity: 0.78;
+  background: color-mix(in srgb, var(--quote-bg), transparent 30%);
+  border: 1px solid var(--border);
+  border-left: 3px solid color-mix(in srgb, var(--doc-accent, var(--border-strong)), transparent 30%);
+  border-radius: 4px 8px 8px 4px;
+}
+:is(#editor, #editor2) .ProseMirror blockquote.reply-quote.long {
+  max-height: 9.5em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2em), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2em), transparent);
+}
+:is(#editor, #editor2) .ProseMirror blockquote.reply-quote.open { max-height: none; -webkit-mask-image: none; mask-image: none; opacity: 1; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote:is(.reply-quote, .reponse) p { line-height: 1.5; margin-bottom: 0.3em; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote:is(.reply-quote, .reponse) :is(ul, ol) { margin: 0.2em 0 0.3em; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote:is(.reply-quote, .reponse) > p.reply-solo { float: left; margin: 0.15em 0.6em 0 0 !important; line-height: 1.5; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) blockquote:is(.reply-quote, .reponse) > p.reply-solo + * { overflow: hidden; margin-top: 0; }
+:is(#editor, #editor2) .ProseMirror .reply-mark, .md-export .reply-mark { color: var(--doc-accent, var(--accent)); font-weight: 600; }
 
 /* ---------- Listes ---------- */
 .md-export :is(ul, ol) { margin: 0 0 var(--space-block); padding-left: 1.6em; }
