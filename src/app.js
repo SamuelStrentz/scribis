@@ -26,6 +26,7 @@ import { setupRipple } from './ripple.js';
 import { t, setLang } from './i18n.js';
 import { isDarkTheme, applyThemeAttrs } from './themes.js';
 import { setXrefHost, onXrefLoaded } from './xrefs.js';
+import { showUpdateCard, isNewer } from './update-card.js';
 import { createSync } from './sync.js';
 import { toggleNamedMark, setHighlight, HIGHLIGHTS } from './marks.js';
 import { collectWidths, setupTableUi } from './tables.js';
@@ -2141,6 +2142,7 @@ async function handleMenu(command, payload) {
   }
   switch (command) {
     case 'file:new': await newFile(); return;
+    case 'help:update': return checkForUpdate(true);
     case 'app:home': return showHome();
     case 'file:open': return openDialog();
     case 'file:open-path': return openPath(payload);
@@ -2255,9 +2257,36 @@ api.on('settings', async (s) => {
   }
 });
 
+/* ---------- Mises à jour ---------- */
+// Au démarrage (et par Aide › Rechercher une mise à jour) : la dernière version publiée sur GitHub.
+async function checkForUpdate(manual = false) {
+  let u = null;
+  try { u = await api.checkUpdate(); } catch (e) {
+    if (manual) api.showError('Impossible de vérifier les mises à jour.', String(e && e.message ? e.message : e));
+    return;
+  }
+  if (!u || !isNewer(u.version, __APP_VERSION__)) { if (manual) toast(t('Scribis est à jour.')); return; }
+  // « Plus tard » : la même version n'est reproposée qu'au bout d'un jour
+  const later = settings.updateLater;
+  if (!manual && later && later.version === u.version && Date.now() - later.at < 86400000) return;
+  showUpdateCard({
+    version: u.version,
+    current: __APP_VERSION__,
+    notes: u.notes,
+    install: async (progress) => {
+      if (tabs.some((x) => x.dirty && x.path)) {
+        for (const x of tabs.filter((y) => y.dirty && y.path)) { if (x !== doc) await switchTab(x); await save({ silent: true }); }
+      }
+      await api.installUpdate(progress);
+    },
+    onLater: () => setSetting({ updateLater: { version: u.version, at: Date.now() } }),
+  });
+}
+
 api.on('init', async ({ settings: s, file }) => {
   settings = s;
   applySettingsToUi();
+  setTimeout(() => checkForUpdate(false), 4000);
   if (settings.lastFolder && (await api.exists(settings.lastFolder))) { folder = settings.lastFolder; api.watchFolder(folder); }
   refreshTree();
   api.syncTokenGet().then((tk) => { syncToken = tk; runSync(); });

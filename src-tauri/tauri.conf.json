@@ -12,7 +12,7 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' asset: http://asset.localhost file: data: blob: https: http:; media-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'self' https: blob: data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost data: blob: https://api.github.com",
+      "csp": "default-src 'self' ipc: http://ipc.localhost; img-src 'self' asset: http://asset.localhost file: data: blob: https: http:; media-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'self' https: blob: data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost data: blob: https://api.github.com https://raw.githubusercontent.com",
       "assetProtocol": {
         "enable": true,
         "scope": [
@@ -60,5 +60,16 @@
     },
     "shortDescription": "Éditeur Markdown personnel",
     "publisher": "Samuel Strentz"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQzQzc3OTYyMEY3QUY5NDEKUldSQitYb1BZbm5IUS9UdFpUbEVRVU53ek0wa1JBZi9OKzlJamExTTNqYlIzdmVaVXE5VS9McUoK",
+      "endpoints": [
+        "https://raw.githubusercontent.com/SamuelStrentz/scribis/main/livrables/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "scribis",
   "productName": "Scribis",
-  "version": "1.9.7",
+  "version": "1.9.8",
   "description": "Éditeur Markdown personnel, mise en page prête à l'emploi.",
   "author": "Samuel Strentz",
   "license": "UNLICENSED",
@@ -40,6 +40,8 @@
     "@tauri-apps/cli": "^2.13.1",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/fra": "^1.0.0",
     "codemirror": "^6.0.2",

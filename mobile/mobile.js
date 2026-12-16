@@ -40,6 +40,7 @@ import { openDrawing } from '../src/draw.js';
 import { replyTo } from '../src/reply.js';
 import { THEMES, isDarkTheme, applyThemeAttrs } from '../src/themes.js';
 import { setXrefHost, onXrefLoaded } from '../src/xrefs.js';
+import { showUpdateCard, isNewer } from '../src/update-card.js';
 import { codeLang, isOpenable, stripExt, extOf, extFamily, isText, sourceLangFor } from '../src/doctypes.js';
 import { extract as extractDrawing } from '../src/draw/png.js';
 import { registerPlugin } from '@capacitor/core';
@@ -1391,6 +1392,7 @@ async function openSettings() {
     <button class="sheet-item" data-a="sync">☁&nbsp; ${tr('Synchronisation GitHub')}</button>
     <button class="sheet-item" data-a="vault">🔒&nbsp; ${tr(!vs.exists ? 'Créer le coffre…' : vs.unlocked ? 'Verrouiller le coffre' : 'Déverrouiller…')}</button>
     <label class="sheet-item sheet-check"><input type="checkbox" id="set-titlelink" ${settings.titleLink === false ? '' : 'checked'}> ${tr('Le nom du fichier suit le titre principal (H1), et inversement')}</label>
+    <button class="sheet-item" data-a="update">⟳&nbsp; ${tr('Rechercher une mise à jour')}</button>
     <p class="sheet-hint">Scribis ${__APP_VERSION__}</p>`);
   const card = $('sheet');
   card.querySelector('#set-titlelink').onchange = (e) => { settings.titleLink = e.target.checked; saveSettings(); };
@@ -1398,7 +1400,7 @@ async function openSettings() {
     b.onclick = () => {
       closeSheet();
       ({
-        folder: pickFolder, sync: openSyncDialog,
+        folder: pickFolder, sync: openSyncDialog, update: () => checkForUpdate(true),
         vault: () => (!vs.exists ? createVaultDialog() : vs.unlocked ? lockVault() : ensureVault()),
       })[b.dataset.a]();
     };
@@ -1872,6 +1874,45 @@ async function browseFile() {
 }
 
 /* ---------- « Ouvrir avec Scribis » depuis une autre appli ---------- */
+/* ---------- Mises à jour : livrables/latest.json du dépôt GitHub ---------- */
+const UPDATE_URL = 'https://raw.githubusercontent.com/SamuelStrentz/scribis/main/livrables/latest.json';
+const UpdateNative = registerPlugin('ScribisUpdate');
+let updateRetry = null; // installation à relancer au retour des réglages d'Android
+async function checkForUpdate(manual = false) {
+  if (!fs.isNative) return;
+  let info;
+  try {
+    const r = await fetch(`${UPDATE_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    info = await r.json();
+  } catch (e) { if (manual) toast(tr('Impossible de vérifier les mises à jour.'), 4000); return; }
+  const a = info.android;
+  if (!a || !a.url || !isNewer(a.version || info.version, __APP_VERSION__)) { if (manual) toast(tr('Scribis est à jour.')); return; }
+  const later = settings.updateLater;
+  if (!manual && later && later.version === a.version && Date.now() - later.at < 86400000) return;
+  showUpdateCard({
+    version: a.version || info.version,
+    current: __APP_VERSION__,
+    notes: info.notes,
+    install: async (progress) => {
+      await saveNow();
+      const { allowed } = await UpdateNative.canInstall();
+      if (!allowed) {
+        // une seule fois : Android demande d'autoriser Scribis à installer ses mises à jour
+        progress(null, tr('Autorisez « Installer des applis inconnues » pour Scribis, puis revenez : la mise à jour continuera.'));
+        updateRetry = () => checkForUpdate(true);
+        await UpdateNative.openInstallSettings();
+        return;
+      }
+      const sub = await UpdateNative.addListener('progress', (p) => progress(p.pct >= 0 ? p.pct : null, `${tr('Téléchargement…')} ${p.pct >= 0 ? `${p.pct} %` : `${(p.done / 1048576).toFixed(1)} Mo`}`));
+      try { await UpdateNative.install({ url: a.url }); } finally { sub.remove(); }
+      progress(100, tr('Confirmez l’installation dans la fenêtre d’Android.'));
+    },
+    onLater: () => { settings.updateLater = { version: a.version, at: Date.now() }; saveSettings(); },
+  });
+}
+App.addListener('resume', () => { if (updateRetry) { const f = updateRetry; updateRetry = null; f(); } }).catch(() => {});
+
 // Démarrage : une note demandée par un widget ou une autre appli n'est ouverte qu'une fois l'éditeur prêt
 // (sinon l'éditeur vide du démarrage la remplaçait, et l'enregistrement automatique vidait le fichier).
 let markReady;
@@ -1916,4 +1957,5 @@ App.addListener('appUrlOpen', (e) => openExternalUri(e.url)).catch(() => {});
   else await showHome();
   refreshTree();
   runSync();
+  setTimeout(() => checkForUpdate(false), 4000);
 })();

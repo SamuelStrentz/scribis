@@ -124,3 +124,11 @@ npm run mobile:apk     # compile directement l'APK (JAVA_HOME et ANDROID_HOME re
 ```
 
 L'APK se trouve ensuite dans `android\app\build\outputs\apk\debug\app-debug.apk`.
+
+## Mises à jour automatiques
+
+`maj.ps1` construit l'installeur signé et l'APK, puis écrit `livrables/latest.json`. Une fois les livrables poussés sur GitHub (dépôt public `SamuelStrentz/scribis`), Scribis les trouve au démarrage via `https://raw.githubusercontent.com/SamuelStrentz/scribis/main/livrables/latest.json`.
+
+- La clé de signature est créée une fois dans `%USERPROFILE%\.tauri\scribis-maj.key` (jamais dans le dépôt). À sauvegarder : sans elle, les versions suivantes ne peuvent plus être installées automatiquement.
+- La clé publique est recopiée par `maj.ps1` dans `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`).
+- Android : l'APK doit toujours être construit sur le même PC (même clé de signature Android), sinon Android refuse la mise à jour.

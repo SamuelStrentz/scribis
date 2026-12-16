@@ -148,6 +148,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- dictée du widget (demandée au premier usage) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- mises à jour : installation du nouvel APK téléchargé depuis GitHub -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Lecture / écriture des notes .md dans le dossier choisi par l'utilisateur -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

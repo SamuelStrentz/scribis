@@ -14,6 +14,8 @@ import * as history from './history.js';
 import { t, setLang, getLang } from '../i18n.js';
 import { createMenubar } from './menubar.js';
 import { askBox, infoBox } from './dialogs.js';
+import { check as checkUpdate } from '@tauri-apps/plugin-updater';
+import { relaunch } from '@tauri-apps/plugin-process';
 import { previewPdf } from './pdfpreview.js';
 import { isOpenable, stripExt, extOf, OPEN_EXTS, CODE_EXTS } from '../doctypes.js';
 
@@ -26,6 +28,7 @@ const win = getCurrentWindow();
 /* ---------- Petits outils ---------- */
 const listeners = new Map();
 const draw = { pending: null, cb: null };
+let pendingUpdate = null;
 function emit(channel, ...args) {
   for (const fn of listeners.get(channel) || []) {
     try { fn(...args); } catch (e) { console.error(e); }
@@ -647,6 +650,23 @@ const api = {
     return created;
   },
   onDraw: (cb) => { draw.cb = cb; },
+  // mises à jour : livrables/latest.json du dépôt GitHub (installeur signé, vérifié avant installation)
+  checkUpdate: async () => {
+    const u = await checkUpdate();
+    pendingUpdate = u;
+    return u ? { version: u.version, current: u.currentVersion, notes: u.body || '' } : null;
+  },
+  installUpdate: async (progress) => {
+    if (!pendingUpdate) throw new Error(tx('Aucune mise à jour en attente'));
+    let total = 0;
+    let done = 0;
+    await pendingUpdate.downloadAndInstall((ev) => {
+      if (ev.event === 'Started') total = ev.data.contentLength || 0;
+      else if (ev.event === 'Progress') { done += ev.data.chunkLength; progress(total ? (done / total) * 100 : null, `${tx('Téléchargement…')} ${total ? `${Math.round((done / total) * 100)} %` : `${(done / 1048576).toFixed(1)} Mo`}`); } else if (ev.event === 'Finished') progress(null, tx('Installation…'));
+    });
+    log.info(`Mise à jour installée : ${pendingUpdate.version}`);
+    await relaunch();
+  },
   on: (channel, fn) => {
     if (!['menu', 'init', 'settings', 'file:changed', 'folder:changed'].includes(channel)) return;
     const list = listeners.get(channel) || [];
@@ -654,7 +674,7 @@ const api = {
     listeners.set(channel, list);
   },
 };
-for (const k of Object.keys(api)) if (!['on', 'onDraw', 'removeAsset', 'log', 'syncLog', 'watchFiles', 'watchFolder', 'setTitle', 'confirmClose', 'pathForFile', 'fileUrl', 'onScanProgress'].includes(k)) api[k] = wrap(k, api[k]);
+for (const k of Object.keys(api)) if (!['on', 'onDraw', 'removeAsset', 'checkUpdate', 'installUpdate', 'log', 'syncLog', 'watchFiles', 'watchFolder', 'setTitle', 'confirmClose', 'pathForFile', 'fileUrl', 'onScanProgress'].includes(k)) api[k] = wrap(k, api[k]);
 window.scribis = api;
 
 /* ---------- Commandes des menus qui ne concernent pas le document ---------- */

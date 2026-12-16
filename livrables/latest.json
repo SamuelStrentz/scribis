@@ -1,0 +1,15 @@
+{
+    "version":  "1.9.8",
+    "notes":  "## 1.9.8 — 2026-12-16 — Mises à jour automatiques\n### Nouveautés\n- Au démarrage, Scribis compare sa version à la dernière publiée sur GitHub et propose la mise à jour dans une petite carte (nouveautés, « Mettre à jour » ou « Plus tard »)\n- PC : un clic télécharge l\u0027installeur, vérifie sa signature, l\u0027installe sans question et relance Scribis ; les notes modifiées sont enregistrées avant\n- Android : un appui télécharge le nouvel APK et ouvre l\u0027installation d\u0027Android (une autorisation à donner la première fois, puis la mise à jour reprend toute seule)\n- « Plus tard » : la même version n\u0027est reproposée que le lendemain ; Aide › Rechercher une mise à jour (PC) et Paramètres › Rechercher une mise à jour (Android) pour vérifier à la demande\n- maj.ps1 : crée une fois la clé de signature des mises à jour, signe l\u0027installeur et écrit livrables/latest.json\n- maj.ps1 : le dossier livrables ne garde que la version qui vient d\u0027être construite (tous les anciens fichiers sont supprimés) et les fichiers sont débloqués pour Windows",
+    "pub_date":  "2026-12-16T16:19:06Z",
+    "platforms":  {
+                      "windows-x86_64":  {
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSQitYb1BZbm5IUTlPYlc5d3FCdW9uOUFVWWNDOTMybnF0Ny8zVTV4Y2ZkajVTdkFoa1ZFWnljb2NSY0dIV1AxSmVsWFNoRFhiL2lSeTBJS2hwb0tlTUpjdGh5WlNRWndVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NDM3OTIwCWZpbGU6U2NyaWJpc18xLjkuOF94NjQtc2V0dXAuZXhlCXZlcnNpb246MS45LjgKVTFZakNmMjNDQm8rWHpudVBtOXI4ZjVDLzFYVnZ5aUlGcEdVeHlzN2lzR3IrZmdkV3kyNTdKOWhmODl5b2hjdXRTeGNybDV3b2Y1YW9qMzQvQkhCRFE9PQo=",
+                                             "url":  "https://raw.githubusercontent.com/SamuelStrentz/scribis/main/livrables/Scribis-1.9.8.exe"
+                                         }
+                  },
+    "android":  {
+                    "version":  "1.9.8",
+                    "url":  "https://raw.githubusercontent.com/SamuelStrentz/scribis/main/livrables/Scribis-1.9.8.apk"
+                }
+}

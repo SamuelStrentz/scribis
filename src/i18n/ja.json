@@ -789,5 +789,19 @@
   "Aperçu du PDF": "PDFプレビュー",
   "pages": "ページ",
   "page": "ページ",
-  "Enregistrer le PDF…": "PDFを保存…"
+  "Enregistrer le PDF…": "PDFを保存…",
+  "Mise à jour disponible": "アップデートがあります",
+  "installée": "インストール済み",
+  "Plus tard": "後で",
+  "Téléchargement…": "ダウンロード中…",
+  "Installation…": "インストール中…",
+  "La mise à jour a échoué": "アップデートに失敗しました",
+  "Réessayer": "再試行",
+  "Scribis est à jour.": "Scribisは最新です。",
+  "Impossible de vérifier les mises à jour.": "アップデートを確認できません。",
+  "Rechercher une mise à jour…": "アップデートを確認…",
+  "Rechercher une mise à jour": "アップデートを確認",
+  "Aucune mise à jour en attente": "保留中のアップデートはありません",
+  "Autorisez « Installer des applis inconnues » pour Scribis, puis revenez : la mise à jour continuera.": "Scribisの「不明なアプリのインストール」を許可して戻ってください。アップデートが続行されます。",
+  "Confirmez l’installation dans la fenêtre d’Android.": "Androidの画面でインストールを確認してください。"
 }

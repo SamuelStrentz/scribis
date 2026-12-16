@@ -193,6 +193,7 @@ const ITEMS = (s, pandoc) => [
     label: 'Aide', key: 'D',
     sub: [
       { label: 'Raccourcis clavier', accel: 'F1', cmd: 'help:shortcuts' },
+      { label: 'Rechercher une mise à jour…', cmd: 'help:update' },
       { label: 'Aide-mémoire Markdown', cmd: 'help:markdown' },
       { label: 'Fonctions des formules', cmd: 'help:formulas' },
       '-',

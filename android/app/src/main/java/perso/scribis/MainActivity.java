@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScribisOcrPlugin.class);
         // Widgets de l'écran d'accueil (voir ScribisNoteWidget.java)
         registerPlugin(ScribisWidgetPlugin.class);
+        // Mises à jour depuis GitHub (voir ScribisUpdatePlugin.java)
+        registerPlugin(ScribisUpdatePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

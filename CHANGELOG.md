@@ -10,6 +10,15 @@
 - Piste : table des matières automatique et modèles de texte réutilisables
 - Piste : autres fichiers de code et fichiers .log en mode source coloré
 
+## 1.9.8 — 2026-12-16 — Mises à jour automatiques
+### Nouveautés
+- Au démarrage, Scribis compare sa version à la dernière publiée sur GitHub et propose la mise à jour dans une petite carte (nouveautés, « Mettre à jour » ou « Plus tard »)
+- PC : un clic télécharge l'installeur, vérifie sa signature, l'installe sans question et relance Scribis ; les notes modifiées sont enregistrées avant
+- Android : un appui télécharge le nouvel APK et ouvre l'installation d'Android (une autorisation à donner la première fois, puis la mise à jour reprend toute seule)
+- « Plus tard » : la même version n'est reproposée que le lendemain ; Aide › Rechercher une mise à jour (PC) et Paramètres › Rechercher une mise à jour (Android) pour vérifier à la demande
+- maj.ps1 : crée une fois la clé de signature des mises à jour, signe l'installeur et écrit livrables/latest.json
+- maj.ps1 : le dossier livrables ne garde que la version qui vient d'être construite (tous les anciens fichiers sont supprimés) et les fichiers sont débloqués pour Windows
+
 ## 1.9.7 — 2026-12-16 — Correctifs note vocale et export PDF
 ### Correctifs
 - Note vocale ouverte depuis un widget alors que Scribis était fermé : le titre et le texte ne sont plus effacés à l'ouverture (la note attend que l'éditeur soit prêt)

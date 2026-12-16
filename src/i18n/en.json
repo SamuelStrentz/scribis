@@ -789,5 +789,19 @@
   "Aperçu du PDF": "PDF preview",
   "pages": "pages",
   "page": "page",
-  "Enregistrer le PDF…": "Save PDF…"
+  "Enregistrer le PDF…": "Save PDF…",
+  "Mise à jour disponible": "Update available",
+  "installée": "installed",
+  "Plus tard": "Later",
+  "Téléchargement…": "Downloading…",
+  "Installation…": "Installing…",
+  "La mise à jour a échoué": "Update failed",
+  "Réessayer": "Retry",
+  "Scribis est à jour.": "Scribis is up to date.",
+  "Impossible de vérifier les mises à jour.": "Unable to check for updates.",
+  "Rechercher une mise à jour…": "Check for updates…",
+  "Rechercher une mise à jour": "Check for updates",
+  "Aucune mise à jour en attente": "No pending update",
+  "Autorisez « Installer des applis inconnues » pour Scribis, puis revenez : la mise à jour continuera.": "Allow “Install unknown apps” for Scribis, then come back: the update will continue.",
+  "Confirmez l’installation dans la fenêtre d’Android.": "Confirm the installation in Android’s window."
 }
