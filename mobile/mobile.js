@@ -39,7 +39,8 @@ import { scanReview, shrinkImage, cropImage, insertText } from '../src/scan.js';
 import { openDrawing } from '../src/draw.js';
 import { replyTo } from '../src/reply.js';
 import { THEMES, isDarkTheme, applyThemeAttrs } from '../src/themes.js';
-import { codeLang, isOpenable, stripExt, extOf, extFamily, isText } from '../src/doctypes.js';
+import { setXrefHost, onXrefLoaded } from '../src/xrefs.js';
+import { codeLang, isOpenable, stripExt, extOf, extFamily, isText, sourceLangFor } from '../src/doctypes.js';
 import { extract as extractDrawing } from '../src/draw/png.js';
 import { registerPlugin } from '@capacitor/core';
 
@@ -47,8 +48,16 @@ import { registerPlugin } from '@capacitor/core';
 const OcrNative = registerPlugin('ScribisOcr');
 // Widgets de l'écran d'accueil : dossier des notes, mise à jour après un enregistrement, note renommée
 const WidgetNative = registerPlugin('ScribisWidget');
+const WIDGET_THEME = { system: 'auto', light: 'blanc', dark: 'graphite', mono: 'brume' };
 const widget = {
-  folder: () => { if (fs.isNative) WidgetNative.setFolder({ folder: notesFolder() }).catch(() => {}); },
+  folder: () => { if (fs.isNative) WidgetNative.setFolder({ folder: notesFolder(), theme: WIDGET_THEME[settings.theme] || settings.theme || 'auto' }).catch(() => {}); },
+  /** Fichier ouvert : en tête des récents (widget « Fichiers récents ») */
+  opened(p) {
+    if (!p || vault.isVault(p)) return;
+    settings.recentFiles = [p, ...(settings.recentFiles || []).filter((x) => x !== p)].slice(0, 10);
+    saveSettings();
+    if (fs.isNative) WidgetNative.setRecent({ paths: settings.recentFiles }).catch(() => {});
+  },
   timer: null,
   refresh() { if (!fs.isNative) return; clearTimeout(this.timer); this.timer = setTimeout(() => WidgetNative.refresh().catch(() => {}), 1500); },
   renamed: (from, to) => { if (fs.isNative && !vault.isVault(from)) WidgetNative.renamed({ from, to }).catch(() => {}); },
@@ -94,9 +103,14 @@ const readNote = (p) => (vault.isVault(p) ? vault.read(p) : fs.readText(p));
 const writeNote = (p, c) => (vault.isVault(p) ? vault.write(p, c) : fs.writeText(p, c));
 const dirOf = (p) => (vault.isVault(p) ? (p.includes('/', 7) ? p.slice(0, p.lastIndexOf('/')) : vault.PREFIX) : fs.dirName(p));
 
+/* ---------- Références entre notes dans les tableaux : =[a;table;1;B2] ---------- */
+setXrefHost({ dir: () => (doc.path ? dirOf(doc.path) : null), sep: '/', read: (p) => readNote(p) });
+onXrefLoaded(() => { const v = pmView(); if (v) v.dispatch(v.state.tr.setMeta('scribis-refresh', true)); });
+
 /* ---------- Thème ---------- */
 function applyTheme() {
   applyThemeAttrs(settings.theme);
+  widget.folder(); // les widgets Récents et Dictée suivent le thème de l'appli
   setLang(settings.lang || 'fr');
   SystemBars.setStyle({ style: isDark() ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
 }
@@ -179,6 +193,7 @@ const afterChange = debounce(() => {
 }, 200);
 
 async function mountEditor(markdownBody, meta = emptyMeta()) {
+  if (body.classList.contains('code-mode')) leaveSourceUi(); // onglet de code fermé : retour à l'éditeur visuel
   if (crepe) {
     const old = crepe;
     crepe = null;
@@ -213,7 +228,8 @@ async function remount() {
 
 async function loadDocument(path, content) {
   doc.disk = content;
-  doc.code = codeLang(path || doc.name);
+  doc.loadedAt = Date.now();
+  doc.code = sourceLangFor(path || doc.name, content);
   if (doc.code) {
     // fichier de code (XML…) : toujours en mode source, coloré, enregistré tel quel
     if (mode === 'source') leaveSourceUi();
@@ -281,6 +297,8 @@ function saveNow() {
   const md = currentMarkdown();
   saving = saving.then(async () => {
     if (md === t.saved) return;
+    // sécurité : jamais d'enregistrement automatique d'une note vide par-dessus une note pleine juste après l'ouverture
+    if (!md.trim() && (t.saved || '').trim() && Date.now() - (t.loadedAt || 0) < 5000) return;
     try {
       const out = t.code && t.eol === '\r\n' ? md.replace(/\n/g, '\r\n') : md; // fins de ligne Windows gardées
       if (t.path) await writeNote(t.path, out);
@@ -434,6 +452,7 @@ async function newFolder(dir = selectedDir || notesFolder()) {
 
 function openPath(p) { return queue(() => openPathNow(p)); }
 async function openPathNow(p) {
+  widget.opened(p);
   const open = tabs.find((t) => t.path === p);
   if (open) { await switchTab(open); return; }
   if (vault.isVault(p) && !vault.unlocked() && !(await ensureVault())) return;
@@ -451,6 +470,7 @@ const isInside = (p, dir) => p === dir || p.startsWith(`${dir}/`);
 /** Le document ouvert suit son fichier (ou son dossier parent) quand il change de chemin. */
 function afterPathChange(from, to) {
   widget.renamed(from, to);
+  if (settings.recentFiles) settings.recentFiles = settings.recentFiles.map((x) => (x === from ? to : x.startsWith(`${from}/`) ? to + x.slice(from.length) : x));
   for (const t of tabs) {
     if (t.path && isInside(t.path, from)) t.path = to + t.path.slice(from.length);
   }
@@ -1145,7 +1165,7 @@ function leaveSourceUi() {
   body.classList.remove('source-mode', 'code-mode');
 }
 async function toggleSource() {
-  if (doc.code) { toast(tr('Les fichiers XML s’affichent toujours en mode source.')); return; }
+  if (doc.code) { toast(tr('Ce fichier s’affiche toujours en mode source.')); return; }
   if (mode === 'visual') {
     const text = currentMarkdown();
     mode = 'source';
@@ -1852,7 +1872,16 @@ async function browseFile() {
 }
 
 /* ---------- « Ouvrir avec Scribis » depuis une autre appli ---------- */
+// Démarrage : une note demandée par un widget ou une autre appli n'est ouverte qu'une fois l'éditeur prêt
+// (sinon l'éditeur vide du démarrage la remplaçait, et l'enregistrement automatique vidait le fichier).
+let markReady;
+const appReady = new Promise((r) => { markReady = r; });
+let lastUrl = { url: null, at: 0 };
 async function openExternalUri(url) {
+  await appReady;
+  // au démarrage, la même adresse peut arriver deux fois (lancement + événement) : une seule ouverture
+  if (url && url === lastUrl.url && Date.now() - lastUrl.at < 3000) return;
+  lastUrl = { url, at: Date.now() };
   // note affichée par un widget : scribis://open?path=…
   if (url && /^scribis:/i.test(url)) {
     const p = new URL(url).searchParams.get('path');
@@ -1881,6 +1910,7 @@ App.addListener('appUrlOpen', (e) => openExternalUri(e.url)).catch(() => {});
   try { await fs.mkdir(notesFolder()); } catch { /* existe déjà */ }
   widget.folder();
   await mountEditor(''); // éditeur prêt en arrière-plan
+  markReady();
   const launch = fs.isNative ? await App.getLaunchUrl().catch(() => null) : null;
   if (launch && launch.url) await openExternalUri(launch.url);
   else await showHome();

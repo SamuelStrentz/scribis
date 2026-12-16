@@ -15,7 +15,23 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class ScribisWidgetPlugin extends Plugin {
     @PluginMethod
     public void setFolder(PluginCall call) {
-        ScribisNoteWidget.prefs(getContext()).edit().putString("folder", call.getString("folder", "")).apply();
+        SharedPreferences.Editor e = ScribisNoteWidget.prefs(getContext()).edit().putString("folder", call.getString("folder", ""));
+        String theme = call.getString("theme");
+        if (theme != null) e.putString("app_theme", theme);
+        e.apply();
+        ScribisRecentWidget.updateAll(getContext());
+        ScribisVoiceWidget.updateAll(getContext());
+        call.resolve();
+    }
+
+    /** Derniers fichiers ouverts (pour le widget « Fichiers récents ») */
+    @PluginMethod
+    public void setRecent(PluginCall call) {
+        try {
+            org.json.JSONArray a = call.getArray("paths");
+            ScribisNoteWidget.prefs(getContext()).edit().putString("recent", a == null ? "[]" : a.toString()).apply();
+        } catch (Exception ignored) { /* liste inchangée */ }
+        ScribisRecentWidget.updateAll(getContext());
         call.resolve();
     }
 
@@ -41,6 +57,17 @@ public class ScribisWidgetPlugin extends Plugin {
                 if (v.equals(from)) { e.putString(k, to); changed = true; }
                 else if (v.startsWith(from + "/")) { e.putString(k, to + v.substring(from.length())); changed = true; }
             }
+            // la liste des récents suit aussi
+            try {
+                org.json.JSONArray a = new org.json.JSONArray(p.getString("recent", "[]"));
+                org.json.JSONArray b = new org.json.JSONArray();
+                for (int i = 0; i < a.length(); i++) {
+                    String v = a.optString(i);
+                    b.put(v.equals(from) ? to : v.startsWith(from + "/") ? to + v.substring(from.length()) : v);
+                }
+                e.putString("recent", b.toString());
+                changed = true;
+            } catch (Exception ignored) { /* liste inchangée */ }
             e.apply();
             if (changed) ScribisNoteWidget.updateAll(getContext());
         }

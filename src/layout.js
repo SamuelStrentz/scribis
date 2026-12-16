@@ -319,7 +319,9 @@ export function setupLayoutUi({ scroller, getView, touch = false }) {
       cur.card = card;
       const D = toLayer(card.getBoundingClientRect());
       place(delCard, D.right - 24, D.top + 4);
-      place(grip, D.left - 18, D.top + 6);
+      // la languette de la carte (bord gauche) sert de poignée
+      Object.assign(grip.style, { height: `${Math.max(22, D.height - 8)}px` });
+      place(grip, D.left + 1, D.top + 4);
     }
   }
 
@@ -362,6 +364,12 @@ export function setupLayoutUi({ scroller, getView, touch = false }) {
     const tr = v.state.tr.insert(at, v.state.schema.nodes.scribis_card.create(null, para(v.state.schema)));
     v.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(at + 2))).scrollIntoView());
     v.focus();
+    // le bouton se retire aussitôt et reprend place sous la nouvelle carte
+    hide();
+    requestAnimationFrame(() => {
+      const dom = v.nodeDOM(at);
+      if (dom && dom.nodeType === 1) layoutFor(dom, 0, 0);
+    });
   };
   delCard.onclick = () => { const v = view(); const pos = cur.card && posOf(v, cur.card, 'scribis_card'); if (pos != null) removeNode(v, pos); hide(); };
 
@@ -380,6 +388,24 @@ export function setupLayoutUi({ scroller, getView, touch = false }) {
     cur.card.classList.add('lay-dragging');
     try { grip.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   });
+  // Clic dans le Kanban hors du texte (fond de colonne, bord de carte) : pas de sélection de tout le bloc.
+  // Sur le bord d'une carte, le curseur va dans son texte.
+  scroller.addEventListener('mousedown', (e) => {
+    const el = e.target;
+    if (!el.closest || !el.closest('.ProseMirror')) return;
+    const box = el.closest('.kanban, .kanban-colonne, .carte');
+    if (!box || box !== el) return;
+    e.preventDefault();
+    const v = view();
+    if (!v) return;
+    if (box.classList.contains('carte')) {
+      const pos = posOf(v, box, 'scribis_card');
+      if (pos == null) return;
+      const node = v.state.doc.nodeAt(pos);
+      v.dispatch(v.state.tr.setSelection(TextSelection.near(v.state.doc.resolve(pos + node.nodeSize - 1), -1)));
+      v.focus();
+    }
+  }, true);
   grip.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const el = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.classList && (x.classList.contains('carte') || x.classList.contains('kanban-colonne')));
@@ -401,6 +427,7 @@ export function setupLayoutUi({ scroller, getView, touch = false }) {
     const d = drag;
     drag = null;
     marker.style.display = 'none';
+    hide(); // les boutons se replacent au prochain survol (les colonnes ont changé de taille)
     d.card.classList.remove('lay-dragging');
     const v = view();
     if (!d.target || !v) return;

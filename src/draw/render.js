@@ -270,10 +270,13 @@ export function drawShape(ctx, o) {
   shapePath(ctx, o.kind, o.w, o.h);
   const open = o.kind.startsWith('brace');
   if (!open) {
-    // fond blanc : les flèches passent derrière sans se voir à travers
+    // l'intérieur de la forme est « percé » : les flèches passent derrière sans se voir à travers,
+    // et le fond reste transparent (le dessin prend la couleur de la page, quel que soit le thème)
     ctx.save();
-    ctx.fillStyle = '#ffffff';
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.globalAlpha = 1;
     ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
     if (o.fill) { ctx.globalAlpha *= 0.18; ctx.fillStyle = o.color; ctx.fill(); }
     ctx.restore();
   }

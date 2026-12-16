@@ -10,6 +10,51 @@
 - Piste : table des matières automatique et modèles de texte réutilisables
 - Piste : autres fichiers de code et fichiers .log en mode source coloré
 
+## 1.9.7 — 2026-12-16 — Correctifs note vocale et export PDF
+### Correctifs
+- Note vocale ouverte depuis un widget alors que Scribis était fermé : le titre et le texte ne sont plus effacés à l'ouverture (la note attend que l'éditeur soit prêt)
+- Android : jamais d'enregistrement automatique d'une note vide par-dessus une note pleine juste après son ouverture
+- Export PDF : Edge est attendu jusqu'à ce que le fichier soit complètement écrit (il rendait parfois la main avant), avec une limite de 45 secondes et un second essai en réglages simples
+- Export PDF : chaque essai est noté dans le journal de Scribis, avec la raison d'un échec
+- Export PDF : si l'aperçu ne peut pas s'afficher, le PDF est quand même proposé à l'enregistrement
+
+## 1.9.6 — 2026-12-16 — Aperçu PDF et copier-coller de cellules
+### Nouveautés
+- Aperçu du PDF avant l'export : pages du PDF réel, zoom, puis « Enregistrer le PDF… » ou « Annuler »
+- Tableaux : plusieurs cellules copiées ou coupées se collent avec la même disposition à partir de la cellule choisie (B1:C1 collées en C3 arrivent en C3:D3), le tableau s'agrandit si besoin ; un tableau copié depuis Excel se colle de la même façon
+- Nouveau fichier depuis l'accueil, le « + » des onglets ou Ctrl+N : créé tout de suite dans le dossier ouvert, visible dans la barre latérale et prêt à être renommé
+- Graphiques : icônes au survol pour modifier ou supprimer le graphique
+- Confirmations et messages d'erreur dans une fenêtre aux couleurs de l'application (suppression d'un fichier comprise)
+- Widget « Dictée » : fenêtre de dictée qui affiche le texte au fur et à mesure, écoute en continu jusqu'à « Terminer » ; heure du nom de fichier à la seconde (note_JJMMAA_HHhMMmSSs.md)
+
+### Correctifs
+- Widget « Dictée » : le texte est récupéré directement auprès de la reconnaissance vocale du téléphone (sans passer par sa fenêtre) et enregistré en paragraphe sous le titre
+- Plus de demande de rechargement après avoir nommé un fichier créé depuis la barre latérale
+- Graphique créé depuis un tableau : plus de « Graphique sans données » quand les étiquettes sont vides ou s'appellent comme un réglage (Type, Titre…)
+- Graphiques : nombres écrits 1.234,5 ou avec le signe − reconnus
+- Export PDF : le bord droit des tableaux n'est plus coupé
+
+## 1.9.5 — 2026-12-16 — Graphiques, journaux et widgets
+### Nouveautés
+- Fichiers .log ouverts en mode source, colorés (dates, niveaux ERROR, WARN, INFO, DEBUG, nombres, chaînes, identifiants entre crochets), ouverts presque instantanément même pour des dizaines de milliers de lignes
+- Gros fichiers .txt (plus de 2 500 lignes) ouverts en mode source pour rester instantanés
+- Graphiques en camembert, en courbes ou en jauges (menu « / » › Graphique), avec une fenêtre de saisie des données et un aperçu en direct ; « Modifier le graphique » au survol
+- Clic droit dans un tableau : « Transformer en graphique… » avec la plage sélectionnée (ou tout le tableau), formules calculées comprises
+- Formules entre notes : =[a;table;1;B2] lit la cellule B2 du 1er tableau de la note a.md du même dossier, aussi dans les fonctions (=SOMME([a;table;1;B2:B9])) ; syntaxe dans Aide › Fonctions des formules
+- Kanban : languette à gauche de chaque carte pour la glisser vers une autre colonne
+- Dessins : fond transparent, aux couleurs du thème ; en thème sombre, traits et textes éclaircis (dans la note comme dans la fenêtre de dessin) ; grille aux couleurs du thème
+- Barres de défilement aux couleurs du thème
+- Widgets : languette en haut avec le petit logo Scribis à la place du nom de la note
+- Widget « Fichiers récents » : les trois derniers fichiers ouverts, un appui ouvre le fichier
+- Widget « Dictée » : la note dictée est enregistrée dans note_vocale/note_JJMMAA_HHhMM.md
+- Widgets « Fichiers récents » et « Dictée » aux couleurs du thème de l'appli
+
+### Correctifs
+- Fermer l'onglet d'un fichier XML ou .log ne laisse plus son contenu affiché
+- Kanban : un clic hors du texte ne sélectionne plus tout le bloc
+- Kanban : « Ajouter une carte » disparaît dès le clic et se replace sous la nouvelle carte
+- Menu « / » compact et toujours entièrement visible, quelle que soit la mise en page
+
 ## 1.9.4 — 2026-12-16 — Widget et thèmes sobres
 ### Nouveautés
 - Android : widget « Note Scribis » pour l'écran d'accueil, qui affiche la note de votre choix

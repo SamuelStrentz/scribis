@@ -65,6 +65,11 @@ Sans rien installer : sur GitHub, onglet **Actions** → **Version Windows** →
 - `src/doctypes.js` : types de fichiers ouverts (Markdown, texte, XML en mode source)
 - `src/themes.js` + `src/styles/themes.css` : thèmes (dont les six thèmes sobres)
 - `android/.../ScribisNoteWidget.java`, `ScribisWidgetService.java`, `ScribisWidgetConfig.java`, `ScribisWidgetPlugin.java` : widget « Note » de l'écran d'accueil
+- `src/charts.js` + `src/chart-dialog.js` + `src/styles/charts.css` : graphiques (camembert, courbes, jauges) et leur fenêtre de saisie
+- `src/xrefs.js` : formules qui lisent les tableaux d'autres notes (=[a;table;1;B2])
+- `android/.../ScribisRecentWidget.java`, `ScribisVoiceWidget.java`, `ScribisDictation.java` : widgets « Fichiers récents » et « Dictée »
+- `src/tableclip.js` : copier-coller de plages de cellules
+- `src/desktop/dialogs.js` + `src/desktop/pdfpreview.js` : fenêtres de confirmation et aperçu du PDF (pdf.js)
 - `src/reply.js` : « Répondre » (citation du bloc d'origine au-dessus de la réponse)
 - `src/findmarks.js` : marques de couleur de la recherche (Marquer tout)
 - `src/scan.js` + `src/styles/scan.css` : scanner du texte (préparation de l'image, fenêtre de relecture, insertion)

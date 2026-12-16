@@ -18,7 +18,7 @@ fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
 
-const MD_EXT: [&str; 9] = ["md", "markdown", "mdown", "mkd", "txt", "xml", "xsd", "xsl", "xslt"];
+const MD_EXT: [&str; 10] = ["md", "markdown", "mdown", "mkd", "txt", "xml", "xsd", "xsl", "xslt", "log"];
 fn is_markdown(p: &Path) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
@@ -493,34 +493,67 @@ fn pdf_available() -> bool {
     pdf_browser().is_some()
 }
 #[tauri::command]
-async fn pdf_export(html_path: String, out_path: String) -> Res<()> {
+async fn pdf_export(html_path: String, out_path: String, app: AppHandle) -> Res<()> {
+    // travail bloquant (attente du navigateur) hors des fils de Tauri
+    tauri::async_runtime::spawn_blocking(move || pdf_export_run(html_path, out_path, app)).await.map_err(err)?
+}
+fn pdf_export_run(html_path: String, out_path: String, app: AppHandle) -> Res<()> {
     let browser = pdf_browser().ok_or("Ni Edge ni Chrome n’ont été trouvés pour créer le PDF.")?;
-    let profile = std::env::temp_dir().join(format!("scribis-pdf-{}", std::process::id()));
     let url = url_from_path(&html_path);
-    let _ = fs::remove_file(&out_path);
-    let out = command(&browser)
-        .args([
-            "--headless=new",
-            "--disable-gpu",
-            "--no-first-run",
-            "--no-default-browser-check",
-            "--disable-extensions",
-            "--allow-file-access-from-files",
-            "--no-pdf-header-footer",
-            "--run-all-compositor-stages-before-draw",
-            "--virtual-time-budget=4000",
-        ])
-        .arg(format!("--user-data-dir={}", profile.to_string_lossy()))
-        .arg(format!("--print-to-pdf={out_path}"))
-        .arg(url)
-        .output()
-        .map_err(err)?;
-    let _ = fs::remove_dir_all(&profile);
-    if Path::new(&out_path).exists() {
-        Ok(())
-    } else {
-        Err(format!("Le PDF n’a pas été créé. {}", String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("")))
+    // 1er essai : rendu complet (polices et images chargées) ; 2e essai : réglages minimaux.
+    // Chaque essai est limité dans le temps : Edge peut rendre la main avant d'avoir écrit le fichier,
+    // ou rester bloqué ; on attend le fichier, sans jamais bloquer Scribis indéfiniment.
+    let attempts: [&[&str]; 2] = [
+        &["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+          "--allow-file-access-from-files", "--no-pdf-header-footer", "--run-all-compositor-stages-before-draw", "--virtual-time-budget=4000"],
+        &["--headless", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+          "--allow-file-access-from-files", "--no-pdf-header-footer", "--print-to-pdf-no-header"],
+    ];
+    let mut last = String::new();
+    for (n, flags) in attempts.iter().enumerate() {
+        let profile = std::env::temp_dir().join(format!("scribis-pdf-{}-{}", std::process::id(), n));
+        let _ = fs::remove_file(&out_path);
+        let child = command(&browser)
+            .args(flags.iter())
+            .arg(format!("--user-data-dir={}", profile.to_string_lossy()))
+            .arg(format!("--print-to-pdf={out_path}"))
+            .arg(&url)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn();
+        let mut child = match child {
+            Ok(c) => c,
+            Err(e) => { last = e.to_string(); continue; }
+        };
+        let started = std::time::Instant::now();
+        let mut exited = false;
+        let mut stable = 0u32;
+        let mut size = 0u64;
+        // jusqu'à 45 s : le fichier doit exister et ne plus grossir
+        while started.elapsed() < std::time::Duration::from_secs(45) {
+            if !exited { if let Ok(Some(_)) = child.try_wait() { exited = true; } }
+            if let Ok(m) = fs::metadata(&out_path) {
+                if m.len() > 0 && m.len() == size { stable += 1; } else { stable = 0; size = m.len(); }
+                if (exited && stable >= 1) || stable >= 4 { break; }
+            } else if exited && started.elapsed() > std::time::Duration::from_secs(20) {
+                break; // navigateur terminé depuis longtemps sans fichier
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        if !exited { let _ = child.kill(); }
+        let mut err_text = String::new();
+        if let Some(mut e) = child.stderr.take() { use std::io::Read; let _ = e.read_to_string(&mut err_text); }
+        let _ = child.wait();
+        let _ = fs::remove_dir_all(&profile);
+        let ok = fs::metadata(&out_path).map(|m| m.len() > 0).unwrap_or(false);
+        log_append(if ok { "info".into() } else { "warn".into() },
+            format!("PDF essai {} avec {} : {}{}", n + 1, browser.to_string_lossy(), if ok { "ok" } else { "échec" },
+                err_text.lines().filter(|l| !l.trim().is_empty()).last().map(|l| format!(" ({l})")).unwrap_or_default()),
+            app.clone());
+        if ok { return Ok(()); }
+        last = err_text.lines().filter(|l| !l.trim().is_empty()).last().unwrap_or("").to_string();
     }
+    Err(format!("Le PDF n’a pas été créé par {}. {last}", browser.file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default()))
 }
 fn url_from_path(p: &str) -> String {
     let s = p.replace('\\', "/");

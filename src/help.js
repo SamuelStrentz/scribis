@@ -80,6 +80,14 @@ ${fn([
   ['Opérateurs', '+ - * / ^ %', 'Calculs et puissance ; % divise par 100', '=B2*(1+20%)'],
   ['Comparaisons', '= <> < > <= >=', 'Utiles dans SI et les critères', '=SI(B2>=10;"ok";"bas")'],
 ])}
+<h3>Tableaux des autres notes</h3>
+<p style="color:var(--text-soft);margin:0 0 6px">Une formule peut lire un tableau d'une autre note : <code>[note;table;n;cellule]</code>. La note est cherchée dans le dossier de la note ouverte (un sous-dossier s'écrit <code>dossier/note</code>) ; <code>n</code> est le numéro du tableau dans la note, dans l'ordre de la page.</p>
+${fn([
+  ['Cellule', '[a;table;1;B2]', 'Cellule B2 du 1er tableau de la note a.md', '=[a;table;1;B2]'],
+  ['Plage', '[a;table;2;B2:B9]', 'Plage du 2e tableau de a.md, dans une fonction', '=SOMME([a;table;2;B2:B9])'],
+  ['Calcul', '[a;table;1;C4]*2', 'Se mélange aux cellules du tableau', '=B2-[budget;table;1;D5]'],
+  ['…', '', 'Lecture de l’autre note en cours', ''],
+])}
 <h3>Calculs</h3>
 ${fn([
   ['SOMME', 'SOMME(plage; …)', 'Additionne les nombres', '=SOMME(B:B)'],
@@ -106,7 +114,7 @@ ${fn([
 <h3>Erreurs</h3>
 ${fn([
   ['#DIV/0!', '', 'Division par zéro', '=B2/0'],
-  ['#REF!', '', 'Cellule hors du tableau', '=Z99'],
+  ['#REF!', '', 'Cellule hors du tableau, ou note ou tableau introuvable', '=Z99 · =[inconnue;table;1;A1]'],
   ['#NOM?', '', 'Fonction inconnue', '=TOTO(B2)'],
   ['#VALEUR!', '', 'Texte là où un nombre est attendu', '="abc"*2'],
   ['#CYCLE!', '', 'La formule dépend d’elle-même', '=B2 dans B2'],

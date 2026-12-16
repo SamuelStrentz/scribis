@@ -88,3 +88,18 @@ body.draw-window { margin: 0; overflow: hidden; }
 .dw-fmt-pop { position: absolute; z-index: 6; display: flex; gap: 4px; padding: 6px; background: var(--bg, #fff); border: 1px solid var(--border, #ddd); border-radius: 9px; box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.28); }
 .dw-fmt-pop button { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.12); background: var(--c); cursor: pointer; padding: 0; }
 .dw-fmt-pop button.none { background: none; font-size: 11px; color: var(--text-faint, #888); }
+
+/* Feuille aux couleurs du thème ; grille sous le dessin */
+.dw-stage { background-color: var(--bg); }
+.dw-stage.grid-on {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1px),
+    linear-gradient(to right, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text) 6%, transparent) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+  background-position: -1px -1px;
+}
+/* thème sombre : traits et textes du dessin éclaircis (les teintes sont gardées) */
+[data-theme='dark'] .dw-stage canvas, [data-theme='dark'] .dw-text { filter: invert(1) hue-rotate(180deg); }
+[data-theme='dark'] .dw-text { background: #fff; }

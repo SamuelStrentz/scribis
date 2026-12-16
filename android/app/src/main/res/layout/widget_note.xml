@@ -1,31 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@drawable/widget_bg_blanc"
-    android:paddingStart="14dp"
-    android:paddingEnd="12dp"
-    android:paddingTop="11dp"
-    android:paddingBottom="6dp">
-
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:paddingBottom="5dp"
-        android:text="Scribis"
-        android:textSize="14sp"
-        android:textStyle="bold"
-        android:textColor="#111111" />
+    android:background="@drawable/widget_bg_blanc">
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="match_parent"
+        android:paddingStart="14dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="22dp"
+        android:paddingBottom="6dp">
 
         <ListView
             android:id="@+id/widget_list"
@@ -45,4 +31,6 @@
             android:textSize="13sp"
             android:textColor="#8A8A8A" />
     </FrameLayout>
-</LinearLayout>
+
+    <include layout="@layout/widget_tab_include" />
+</FrameLayout>

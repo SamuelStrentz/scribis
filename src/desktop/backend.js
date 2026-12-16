@@ -13,6 +13,8 @@ import * as vault from './vault.js';
 import * as history from './history.js';
 import { t, setLang, getLang } from '../i18n.js';
 import { createMenubar } from './menubar.js';
+import { askBox, infoBox } from './dialogs.js';
+import { previewPdf } from './pdfpreview.js';
 import { isOpenable, stripExt, extOf, OPEN_EXTS, CODE_EXTS } from '../doctypes.js';
 
 const APP_NAME = 'Scribis';
@@ -115,14 +117,16 @@ function zoom(delta) {
 /* ---------- Boîtes de dialogue (textes traduits) ---------- */
 const tx = (v) => (typeof v === 'string' ? v.split('\n').map((l) => t(l)).join('\n') : v);
 const mdFilters = () => [
-  { name: tx('Documents (Markdown, texte, XML)'), extensions: OPEN_EXTS },
+  { name: tx('Documents (Markdown, texte, XML, journaux)'), extensions: OPEN_EXTS },
   { name: tx('Markdown'), extensions: ['md', 'markdown', 'mdown', 'mkd'] },
   { name: tx('Texte'), extensions: ['txt'] },
-  { name: tx('XML'), extensions: Object.keys(CODE_EXTS) },
+  { name: tx('XML'), extensions: ['xml', 'xsd', 'xsl', 'xslt'] },
+  { name: tx('Journaux'), extensions: ['log'] },
   { name: tx('Tous les fichiers'), extensions: ['*'] },
 ];
 async function confirmBox(message, detail, okLabel, kind = 'info') {
-  return dialog.ask(tx([message, detail].filter(Boolean).join('\n\n')), { title: APP_NAME, kind, okLabel: tx(okLabel || 'OK'), cancelLabel: tx('Annuler') });
+  // fenêtre de Scribis, aux couleurs du thème (plus celle de Windows)
+  return askBox({ message, detail, okLabel: okLabel || 'OK', kind: kind === 'warning' ? 'danger' : kind });
 }
 async function askExportPath(defaultPath, name, ext) {
   return dialog.save({ defaultPath, filters: [{ name: tx(name), extensions: [ext] }] });
@@ -299,26 +303,41 @@ function printHtml(html) {
     document.body.appendChild(frame);
   });
 }
-async function exportPdf({ html, defaultPath, print, header, footer, landscape }) {
+async function exportPdf({ html, defaultPath, print, header, footer, landscape, onReady }) {
   const full = withPageCss(html, { header, footer, landscape });
   if (print || !(await invoke('pdf_available'))) {
     if (!print) {
       // ni Edge ni Chrome : on passe par l'impression (choisir « Microsoft Print to PDF »)
-      await dialog.message(tx('Pour créer le PDF, choisissez l’imprimante « Microsoft Print to PDF » dans la fenêtre qui va s’ouvrir.'), { title: APP_NAME });
+      await infoBox('Pour créer le PDF, choisissez l’imprimante « Microsoft Print to PDF » dans la fenêtre qui va s’ouvrir.');
     }
     await printHtml(await inlineImages(full));
     return print ? 'print' : null;
   }
-  const out = await askExportPath(defaultPath, 'PDF', 'pdf');
-  if (!out) return null;
-  const tmp = path.join(sys.temp, `scribis-export-${Date.now()}.html`);
+  // le PDF est d'abord créé à part, puis montré : on ne l'enregistre que s'il convient
+  const stamp = Date.now();
+  const tmp = path.join(sys.temp, `scribis-export-${stamp}.html`);
+  const tmpPdf = path.join(sys.temp, `scribis-apercu-${stamp}.pdf`);
   await fs.writeText(tmp, full);
   try {
-    await invoke('pdf_export', { htmlPath: tmp, outPath: out });
+    await invoke('pdf_export', { htmlPath: tmp, outPath: tmpPdf });
+    const bytes = await fs.readBytes(tmpPdf);
+    if (onReady) onReady();
+    let choice = 'save';
+    try {
+      choice = await previewPdf(bytes, path.basename(defaultPath));
+    } catch (e) {
+      // aperçu impossible : le PDF est tout de même proposé à l'enregistrement
+      log.warn(`Aperçu du PDF impossible : ${e && e.message ? e.message : e}`);
+    }
+    if (choice !== 'save') return null;
+    const out = await askExportPath(defaultPath, 'PDF', 'pdf');
+    if (!out) return null;
+    await fs.copy(tmpPdf, out);
+    return out;
   } finally {
     fs.remove(tmp).catch(() => {});
+    fs.remove(tmpPdf).catch(() => {});
   }
-  return out;
 }
 
 /* ---------- Synchronisation GitHub ---------- */
@@ -615,7 +634,7 @@ const api = {
     return () => listeners.set('scan:progress', (listeners.get('scan:progress') || []).filter((f) => f !== cb));
   },
 
-  showError: async (message, detail) => dialog.message(tx([message, detail].filter(Boolean).join('\n\n')), { title: APP_NAME, kind: 'error' }),
+  showError: async (message, detail) => infoBox(message, detail, 'error'),
   pathForFile: () => '', // le glisser-déposer depuis l'explorateur ne donne pas le chemin du fichier
   fileUrl: (p) => convertFileSrc(p),
   setTitle: (title) => { win.setTitle(title).catch(() => {}); },
@@ -649,7 +668,7 @@ const actions = {
   fullscreen: async () => win.setFullscreen(!(await win.isFullscreen())),
   'logs:open': () => api.openLogs(),
   quit: () => win.close(),
-  about: () => dialog.message(`${APP_NAME} ${sys.version}\n\n${t('Éditeur Markdown personnel.')}\nTauri\n${pandocVersion || t('Pandoc : non détecté')}`, { title: APP_NAME }),
+  about: () => infoBox(`${APP_NAME} ${sys.version}`, `${t('Éditeur Markdown personnel.')} Tauri · ${pandocVersion || t('Pandoc : non détecté')}`),
 };
 
 /* ---------- Démarrage ---------- */

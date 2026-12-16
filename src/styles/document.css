@@ -355,6 +355,7 @@
 :is(#editor, #editor2) .ProseMirror .fx-src { display: none; }
 :is(#editor, #editor2) .ProseMirror .fx-val { font-variant-numeric: tabular-nums; }
 :is(:is(#editor, #editor2) .ProseMirror, .md-export) .fx-err { color: #cf222e; font-weight: 650; font-size: 0.92em; }
+:is(:is(#editor, #editor2) .ProseMirror, .md-export) .fx-wait { color: var(--text-faint); }
 :is(#editor, #editor2) .ProseMirror :is(td, th).fx-editing { font-family: var(--font-code); font-size: 0.88em; color: var(--accent); background: color-mix(in srgb, var(--accent), transparent 94%); }
 :is(#editor, #editor2) .ProseMirror table.fx-active :is(td, th) { position: relative; }
 :is(#editor, #editor2) .ProseMirror table.fx-active :is(td, th)[data-ref]::after {
@@ -431,6 +432,16 @@
 :is(#editor .ProseMirror, .md-export) .carte > * { margin: 0 0 0.35em; }
 :is(#editor .ProseMirror, .md-export) .carte > :last-child { margin-bottom: 0; }
 #editor .ProseMirror .carte.lay-dragging { opacity: 0.45; }
+/* languette à gauche de chaque carte : on la saisit pour changer la carte de colonne */
+#editor .ProseMirror .carte { padding-left: 17px; }
+#editor .ProseMirror .carte::before {
+  content: ''; position: absolute; left: 5px; top: 7px; bottom: 7px; width: 4px; border-radius: 3px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--text) 30%, transparent) 1px, transparent 1.4px) 0 0 / 4px 5px;
+  opacity: 0.55; transition: opacity 0.15s;
+}
+#editor .ProseMirror .carte:hover::before { opacity: 1; }
+/* le Kanban n'est jamais sélectionné en bloc (contour bleu) */
+#editor .ProseMirror :is(.kanban, .kanban-colonne, .carte).ProseMirror-selectednode { outline: none; }
 
 /* ---------- Divers ---------- */
 :is(:is(#editor, #editor2) .ProseMirror, .md-export) ::selection { background: var(--accent-soft); }

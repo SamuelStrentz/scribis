@@ -12,6 +12,8 @@ import monoUrl from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-la
 import { renderMermaid } from './editor.js';
 import { extractMeta } from './meta.js';
 import { evaluateGrid, isFormula, isTotalRow } from './formulas.js';
+import { resolveTable } from './xrefs.js';
+import { CHART_LANG, parseChart, renderChart } from './charts.js';
 import { countdownLabel, countdownTitle } from './inline.js';
 import { iconSvg } from './icons.js';
 
@@ -71,6 +73,7 @@ function buildMarked() {
           if (token.svg) return `<figure class="diagram">${token.svg}</figure>\n`;
           return `<pre class="diagram-error">${escapeHtml(token.svgError || '')}</pre>\n`;
         }
+        if (lang === CHART_LANG) return `<figure class="chart">${renderChart(parseChart(token.text))}</figure>\n`;
         if (lang === 'latex' || lang === 'math' || lang === 'tex') return `<div class="math-block">${tex(token.text, true)}</div>\n`;
         let html;
         try {
@@ -185,7 +188,7 @@ function enhanceHtml(html, meta = {}) {
     const rows = [...t.rows];
     const grid = rows.map((r) => [...r.cells].map(cellPlain));
     if (grid.some((r) => r.some(isFormula))) {
-      const res = evaluateGrid(grid);
+      const res = evaluateGrid(grid, { ext: resolveTable });
       rows.forEach((r, ri) => [...r.cells].forEach((td, ci) => {
         const v = res.get(`${ri},${ci}`);
         if (!v) return;
@@ -282,7 +285,7 @@ body.export{margin:0;background:var(--bg);color:var(--text)}
 .md-export figure.diagram svg{max-width:100%;height:auto}
 @media print{
   body.export{background:#fff}
-  .md-export{max-width:none;padding:0}
+  .md-export{max-width:none;padding:0 1px}
   .md-export h1,.md-export h2,.md-export h3,.md-export h4{break-after:avoid}
   .md-export pre,.md-export blockquote,.md-export table,.md-export img,.md-export figure{break-inside:avoid}
   .md-export p,.md-export li{orphans:3;widows:3}

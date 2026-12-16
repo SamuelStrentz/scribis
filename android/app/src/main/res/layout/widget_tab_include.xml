@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Languette avec le petit logo, en haut au centre -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_tab"
+    android:layout_width="46dp"
+    android:layout_height="19dp"
+    android:layout_gravity="top|center_horizontal">
+    <ImageView
+        android:id="@+id/widget_tab_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:src="@drawable/widget_tab"
+        android:scaleType="fitXY"
+        android:contentDescription="@null" />
+    <ImageView
+        android:id="@+id/widget_logo"
+        android:layout_width="10dp"
+        android:layout_height="13dp"
+        android:layout_gravity="center"
+        android:layout_marginBottom="1dp"
+        android:src="@drawable/ic_scribis_s"
+        android:contentDescription="Scribis" />
+</FrameLayout>

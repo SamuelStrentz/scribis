@@ -6,4 +6,8 @@
     <string name="custom_url_scheme">perso.scribis</string>
     <string name="widget_label">Note Scribis</string>
     <string name="widget_description">Affiche une note de votre choix, à la taille voulue</string>
+    <string name="widget_recent_label">Fichiers récents Scribis</string>
+    <string name="widget_recent_description">Les trois derniers fichiers ouverts dans Scribis</string>
+    <string name="widget_voice_label">Dictée Scribis</string>
+    <string name="widget_voice_description">Dictez une note : elle est enregistrée dans le dossier note_vocale</string>
 </resources>

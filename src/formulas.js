@@ -42,6 +42,15 @@ function tokenize(src) {
     let m;
     const rest = s.slice(i);
     if ((m = /^"((?:[^"]|"")*)"/.exec(rest))) { out.push({ t: 'str', v: m[1].replace(/""/g, '"') }); i += m[0].length; continue; }
+    // cellule d'un tableau d'une autre note : [fichier;table;n;B2] ou une plage [fichier;table;n;B2:B5]
+    if ((m = XREF_RE.exec(rest))) {
+      const addr = m[4].trim();
+      const r = /^\$?([A-Za-z]{1,3})\$?(\d+)(?:\s*:\s*\$?([A-Za-z]{1,3})\$?(\d+))?$/.exec(addr);
+      if (!r) err('#REF!');
+      out.push({ t: 'xref', file: m[1].trim(), n: +m[3], c1: colIndex(r[1]), r1: +r[2] - 1, c2: r[3] ? colIndex(r[3]) : null, r2: r[4] ? +r[4] - 1 : null });
+      i += m[0].length;
+      continue;
+    }
     if ((m = /^\$?([A-Za-z]{1,3})\$?(\d+)?\s*:\s*\$?([A-Za-z]{1,3})\$?(\d+)?(?![A-Za-z(.])/.exec(rest)) && (m[2] == null) === (m[4] == null)) {
       out.push({ t: 'range', c1: colIndex(m[1]), r1: m[2] ? +m[2] - 1 : null, c2: colIndex(m[3]), r2: m[4] ? +m[4] - 1 : null }); i += m[0].length; continue;
     }
@@ -59,6 +68,8 @@ function tokenize(src) {
   }
   return out;
 }
+
+const XREF_RE = /^\[\s*([^;\]]+?)\s*;\s*(table|tableau)\s*;\s*(\d+)\s*;\s*([^\]]+)\]/i;
 
 function parse(tokens) {
   let i = 0;
@@ -106,6 +117,7 @@ function parse(tokens) {
     if (t.t === 'bool') return { k: 'bool', v: t.v };
     if (t.t === 'ref') return { k: 'ref', c: t.c, r: t.r };
     if (t.t === 'range') return { k: 'range', ...t };
+    if (t.t === 'xref') return { k: 'xref', ...t };
     if (t.t === '(') { const e = expr(); if (!peek() || peek().t !== ')') err('#ERREUR!'); take(); return e; }
     if (t.t === 'fn') {
       const args = [];
@@ -137,7 +149,8 @@ const ALIAS = {
  * @param {string[][]} grid  texte des cellules, ligne 0 = en-tête
  * @returns {Map<string, {value, display, error}>}  clé « r,c »
  */
-export function evaluateGrid(grid) {
+export function evaluateGrid(grid, opts = {}) {
+  const { ext = null, depth = 0 } = opts;
   const results = new Map();
   const visiting = new Set();
   const rows = grid.length;
@@ -187,7 +200,30 @@ export function evaluateGrid(grid) {
     return err('#VALEUR!');
   };
   const truthy = (v) => (typeof v === 'boolean' ? v : typeof v === 'number' ? v !== 0 : !!v && !/^(faux|false)$/i.test(String(v)));
-  const flat = (args, self, units) => args.flatMap((a) => (a.k === 'range' ? rangeValues(a, self, units) : [ev(a, self, units)]));
+  /** Valeurs d'une cellule ou d'une plage d'un tableau d'une autre note */
+  function xrefValues(node) {
+    if (!ext || depth > 4) err('#REF!');
+    const g = ext(node.file, node.n);
+    if (g === undefined) err('#ATTENTE');
+    if (!g) err('#REF!');
+    const sub = evaluateGrid(g, { ext, depth: depth + 1 });
+    const one = (r, c) => {
+      if (r < 0 || c < 0 || r >= g.length || c >= (g[r] || []).length) err('#REF!');
+      const text = g[r][c] ?? '';
+      if (isFormula(text)) { const res = sub.get(`${r},${c}`) || {}; if (res.error) err(res.error); return res.value; }
+      const n = parseNumber(text);
+      if (n) return n.v;
+      const t = text.trim();
+      return t === '' ? null : t;
+    };
+    if (node.c2 == null) return [one(node.r1, node.c1)];
+    const out = [];
+    for (let r = Math.min(node.r1, node.r2); r <= Math.max(node.r1, node.r2); r++) {
+      for (let c = Math.min(node.c1, node.c2); c <= Math.max(node.c1, node.c2); c++) out.push(one(r, c));
+    }
+    return out;
+  }
+  const flat = (args, self, units) => args.flatMap((a) => (a.k === 'range' ? rangeValues(a, self, units) : a.k === 'xref' ? xrefValues(a) : [ev(a, self, units)]));
   const numbers = (vals) => vals.filter((v) => typeof v === 'number');
 
   function matches(v, crit) {
@@ -250,6 +286,7 @@ export function evaluateGrid(grid) {
       case 'num': case 'str': case 'bool': return node.v;
       case 'ref': return cellValue(node.r, node.c, units);
       case 'range': { const v = rangeValues(node, self, units); return v.length === 1 ? v[0] : err('#VALEUR!'); }
+      case 'xref': { const v = xrefValues(node); return v.length === 1 ? v[0] : err('#VALEUR!'); }
       case 'neg': return -num(ev(node.a, self, units));
       case 'pct': return num(ev(node.a, self, units)) / 100;
       case 'fn': return call(node.name, node.args, self, units);
@@ -290,7 +327,7 @@ export function evaluateGrid(grid) {
       res = { value, unit, display: display(value, unit) };
     } catch (e) {
       if (!(e instanceof FxError)) throw e;
-      res = { error: e.code, display: e.code };
+      res = { error: e.code, display: e.code === '#ATTENTE' ? '…' : e.code };
     }
     visiting.delete(key);
     results.set(key, res);
@@ -300,7 +337,7 @@ export function evaluateGrid(grid) {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < (grid[r] || []).length; c++) {
       if (isFormula(grid[r][c])) {
-        try { compute(r, c); } catch (e) { if (e instanceof FxError) results.set(`${r},${c}`, { error: e.code, display: e.code }); else throw e; }
+        try { compute(r, c); } catch (e) { if (e instanceof FxError) results.set(`${r},${c}`, { error: e.code, display: e.code === '#ATTENTE' ? '…' : e.code }); else throw e; }
       }
     }
   }

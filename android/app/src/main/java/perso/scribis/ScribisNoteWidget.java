@@ -11,7 +11,6 @@ import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -79,6 +78,27 @@ public class ScribisNoteWidget extends AppWidgetProvider {
         }
     }
 
+    /** Couleur de la languette du haut, un peu plus marquée que le fond */
+    static int tabColor(String t) {
+        switch (t) {
+            case "papier": return 0xFFEAE3D6;
+            case "brume": return 0xFFE2E7EA;
+            case "graphite": return 0xFF2C2C2C;
+            case "encre": return 0xFF1A1A1A;
+            case "nuit": return 0xFF1F2834;
+            default: return 0xFFF0F0F0;
+        }
+    }
+    /** Languette en haut au centre avec le petit logo ; un appui ouvre Scribis */
+    static void styleTab(Context c, RemoteViews v, String theme) {
+        v.setInt(R.id.widget_tab_bg, "setColorFilter", tabColor(theme));
+        v.setInt(R.id.widget_logo, "setColorFilter", ink(theme));
+        Intent i = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        if (i != null) v.setOnClickPendingIntent(R.id.widget_tab, PendingIntent.getActivity(c, 300000, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+    }
+    /** Thème de l'appli (pour les widgets Récents et Dictée) */
+    static String appTheme(Context c) { return resolveTheme(c, prefs(c).getString("app_theme", "auto")); }
+
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
     @Override
@@ -86,10 +106,6 @@ public class ScribisNoteWidget extends AppWidgetProvider {
         for (int id : ids) update(c, m, id);
     }
 
-    @Override
-    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle options) {
-        update(c, m, id); // taille changée : le titre se masque quand le widget est très bas
-    }
 
     @Override
     public void onDeleted(Context c, int[] ids) {
@@ -117,17 +133,11 @@ public class ScribisNoteWidget extends AppWidgetProvider {
         String theme = resolveTheme(c, prefs(c).getString("theme_" + id, "auto"));
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_note);
         v.setInt(R.id.widget_root, "setBackgroundResource", bgRes(theme));
-        v.setTextColor(R.id.widget_title, ink(theme));
         v.setTextColor(R.id.widget_empty, soft(theme));
-
-        // très petit widget : seulement le texte
-        Bundle o = m.getAppWidgetOptions(id);
-        int h = o == null ? 200 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 200);
-        v.setViewVisibility(R.id.widget_title, h > 0 && h < 70 ? View.GONE : View.VISIBLE);
+        styleTab(c, v, theme);
 
         File f = path == null ? null : new File(path);
         if (f == null || !f.isFile()) {
-            v.setTextViewText(R.id.widget_title, "Scribis");
             v.setTextViewText(R.id.widget_empty, path == null ? "Touchez pour choisir une note" : "Note introuvable : touchez pour en choisir une autre");
             v.setViewVisibility(R.id.widget_list, View.GONE);
             v.setViewVisibility(R.id.widget_empty, View.VISIBLE);
@@ -135,7 +145,6 @@ public class ScribisNoteWidget extends AppWidgetProvider {
             m.updateAppWidget(id, v);
             return;
         }
-        v.setTextViewText(R.id.widget_title, noteName(f.getName()));
         v.setViewVisibility(R.id.widget_list, View.VISIBLE);
         v.setTextViewText(R.id.widget_empty, "Note vide");
         v.setEmptyView(R.id.widget_list, R.id.widget_empty);
@@ -146,8 +155,8 @@ public class ScribisNoteWidget extends AppWidgetProvider {
         v.setRemoteAdapter(R.id.widget_list, svc);
 
         PendingIntent open = openIntent(c, path, id);
-        v.setOnClickPendingIntent(R.id.widget_title, open);
         v.setOnClickPendingIntent(R.id.widget_root, open);
+        v.setOnClickPendingIntent(R.id.widget_tab, open);
         // appui sur une ligne du texte : même ouverture (modèle d'intention pour la liste)
         Intent tpl = new Intent(Intent.ACTION_VIEW, Uri.parse("scribis://open?path=" + Uri.encode(path)), c, MainActivity.class);
         tpl.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -162,6 +171,8 @@ public class ScribisNoteWidget extends AppWidgetProvider {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, ScribisNoteWidget.class));
         for (int id : ids) update(c, m, id);
+        ScribisRecentWidget.updateAll(c);
+        ScribisVoiceWidget.updateAll(c);
     }
 
     static String noteName(String file) {

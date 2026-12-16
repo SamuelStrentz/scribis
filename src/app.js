@@ -25,6 +25,7 @@ import { setupSideSearch } from './sidesearch.js';
 import { setupRipple } from './ripple.js';
 import { t, setLang } from './i18n.js';
 import { isDarkTheme, applyThemeAttrs } from './themes.js';
+import { setXrefHost, onXrefLoaded } from './xrefs.js';
 import { createSync } from './sync.js';
 import { toggleNamedMark, setHighlight, HIGHLIGHTS } from './marks.js';
 import { collectWidths, setupTableUi } from './tables.js';
@@ -37,7 +38,7 @@ import './styles/notes.css';
 import { collectAligns, setAlign, currentAlign, ALIGN_ICONS, ALIGN_LABELS } from './align.js';
 import { extractMeta, composeFront, emptyMeta, ACCENTS, DEFAULT_FOOTER } from './meta.js';
 import { createSource, sourceView, sourceText, sourceUndo, sourceRedo, destroySource } from './source.js';
-import { codeLang, isText, isOpenable, stripExt, extOf, extFamily } from './doctypes.js';
+import { codeLang, isText, isOpenable, stripExt, extOf, extFamily, sourceLangFor } from './doctypes.js';
 import { setupFind } from './find.js';
 import { buildHtml, splitFrontMatter } from './export.js';
 import { SHORTCUTS_HTML, MARKDOWN_HTML, FORMULAS_HTML } from './help.js';
@@ -197,6 +198,7 @@ function openLink(href) {
 }
 
 async function mountEditor(markdownBody, meta = emptyMeta()) {
+  leaveCode(); // onglet de code (XML, log…) fermé ou quitté : retour à l'éditeur visuel
   if (crepe) {
     const old = crepe;
     crepe = null;
@@ -227,7 +229,7 @@ function refreshDecorations() {
 
 async function loadDocument(path, content, name = path) {
   if (path) hideHome();
-  doc.code = codeLang(name);
+  doc.code = sourceLangFor(name, content);
   if (doc.code) {
     // fichier de code (XML…) : toujours en mode source, coloré, enregistré tel quel
     doc.path = path;
@@ -282,6 +284,14 @@ async function loadDocument(path, content, name = path) {
 const isBlank = (t) => !t.path && !t.dirty && !(t === doc ? currentMarkdown() : t.saved).trim();
 
 /** Mémorise l'état de l'onglet affiché (contenu, réglages, défilement) avant d'en changer. */
+/* ---------- Références entre notes dans les tableaux : =[a;table;1;B2] ---------- */
+setXrefHost({
+  dir: () => (doc.path ? doc.path.replace(/[\\/][^\\/]*$/, '') : null),
+  sep: navigator.userAgent.includes('Windows') ? '\\' : '/',
+  read: (p) => api.readRaw(p),
+});
+onXrefLoaded(() => { const v = pmView(); if (v) v.dispatch(v.state.tr.setMeta('scribis-refresh', true)); });
+
 /** Fichier de code : éditeur source coloré à la place de l'éditeur visuel */
 function showCode(text) {
   mode = 'source';
@@ -413,7 +423,7 @@ function renderTabs() {
   add.className = 'tab-add';
   add.title = 'Nouveau document (Ctrl+N)';
   add.textContent = '+';
-  add.onclick = () => { busy = busy.then(() => newDoc()); };
+  add.onclick = () => { busy = busy.then(() => newFile()); };
   strip.appendChild(add);
   strip.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('tt-split').classList.toggle('on', split);
@@ -423,10 +433,14 @@ function watchOpenFiles() {
 }
 
 /* Une note ouverte a changé sur le disque (Syncthing, autre appareil, autre logiciel) */
+/** Fichiers que Scribis vient lui-même de créer, renommer ou déplacer : leurs changements sur le disque sont les nôtres */
+const ownChanges = new Map();
+const markOwn = (p) => { if (p) ownChanges.set(p, Date.now()); };
 api.on('file:changed', (p) => {
   busy = busy.then(async () => {
     const t = tabs.find((x) => x.path === p);
     if (!t) return;
+    if (Date.now() - (ownChanges.get(p) || 0) < 5000) return;
     let content;
     try { content = await api.readRaw(p); } catch { return; } // supprimé ou en cours d'écriture
     if (content === t.saved || content.replace(/\r\n/g, '\n') === t.saved) return; // notre propre enregistrement
@@ -474,6 +488,16 @@ async function rebuildOne() {
 
 /* ---------- Fichiers ---------- */
 
+/**
+ * Nouveau fichier (accueil, « + » des onglets, Ctrl+N) : avec un dossier ouvert, il est créé tout de suite
+ * dans la barre latérale, prêt à être renommé ; sans dossier, une note sans titre à enregistrer plus tard.
+ */
+async function newFile() {
+  if (!folder) { await newDoc(); hideHome(); pmView()?.focus(); return; }
+  if (!settings.sidebar || settings.sidebarTab !== 'files') await setSetting({ sidebar: true, sidebarTab: 'files' });
+  const dir = selectedDir && !isVaultPath(selectedDir) ? selectedDir : folder;
+  await createIn('file', dir);
+}
 async function newDoc() {
   if (!isBlank(doc)) {
     await stashCurrent();
@@ -633,7 +657,7 @@ async function save({ saveAs = false, silent = false } = {}) {
 
 /* ---------- Mode source ---------- */
 async function toggleSource() {
-  if (doc.code) { toast(t('Les fichiers XML s’affichent toujours en mode source.')); return; }
+  if (doc.code) { toast(t('Ce fichier s’affiche toujours en mode source.')); return; }
   if (mode === 'visual') {
     const text = currentMarkdown();
     const top = $('scroller').scrollTop;
@@ -955,6 +979,8 @@ function startRename(row) {
 
 /** Met à jour le document ouvert quand son fichier (ou un dossier parent) change de chemin */
 function afterPathChange(from, to) {
+  markOwn(from);
+  markOwn(to);
   for (const t of tabs) if (t.path && isInside(t.path, from)) t.path = to + t.path.slice(from.length);
   updateTitle();
   watchOpenFiles();
@@ -1002,7 +1028,7 @@ async function createIn(kind, dir = selectedDir || folder) {
     return;
   }
   let p;
-  try { p = await api.newInFolder(dir, 'Sans titre'); } catch (e) {
+  try { p = await api.newInFolder(dir, 'Sans titre'); markOwn(p); } catch (e) {
     api.showError('Impossible de créer le fichier dans ce dossier.', explainFsError(e));
     return;
   }
@@ -1435,7 +1461,7 @@ function hideHome() {
   body.classList.remove('home-open');
   $('home').hidden = true;
 }
-$('home-new').onclick = async () => { await newDoc(); hideHome(); pmView()?.focus(); };
+$('home-new').onclick = () => { busy = busy.then(() => newFile()); };
 $('home-open').onclick = async () => { const p = await api.openDialog(); if (p) { await openPath(p); if (doc.path === p) hideHome(); } };
 $('home-folder').onclick = async () => { await openFolder(); if (folder) hideHome(); };
 
@@ -1532,6 +1558,7 @@ async function doExport(kind) {
       out = await api.exportPdf({
         html, defaultPath: `${base}.pdf`, print: kind === 'print',
         header: fill(meta.entete), footer: fill(meta.pied ?? DEFAULT_FOOTER), landscape: meta.orientation === 'paysage',
+        onReady: hideToast, // l'aperçu s'affiche : le message « Export en cours » disparaît
       });
       if (kind === 'print') { hideToast(); return; }
     } else if (kind === 'md') {
@@ -2113,7 +2140,7 @@ async function handleMenu(command, payload) {
     return;
   }
   switch (command) {
-    case 'file:new': await newDoc(); return hideHome();
+    case 'file:new': await newFile(); return;
     case 'app:home': return showHome();
     case 'file:open': return openDialog();
     case 'file:open-path': return openPath(payload);

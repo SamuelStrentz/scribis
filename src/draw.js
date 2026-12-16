@@ -178,12 +178,8 @@ export function openDrawing({ mode = 'modal', anchor = null, initial = null, onI
     bctx.setTransform(1, 0, 0, 1, 0, 0);
     bctx.clearRect(0, 0, base.width, base.height);
     bctx.restore();
-    if (st.grid) {
-      bctx.save();
-      for (let x = GRID; x < W; x += GRID) { bctx.fillStyle = x % (GRID * 5) ? '#eef0f3' : '#dfe3e8'; bctx.fillRect(Math.round(x), 0, 1, H); }
-      for (let y = GRID; y < H; y += GRID) { bctx.fillStyle = y % (GRID * 5) ? '#eef0f3' : '#dfe3e8'; bctx.fillRect(0, Math.round(y), W, 1); }
-      bctx.restore();
-    }
+    // la grille est dessinée par la feuille (CSS), sous le dessin : elle suit le thème et n'est jamais dans l'image
+    stage.classList.toggle('grid-on', !!st.grid);
     const skip = editing && editing.field === 'text' ? editing.index : -1;
     drawAll(bctx, st.objs, skip);
   }
@@ -1194,8 +1190,7 @@ export function openDrawing({ mode = 'modal', anchor = null, initial = null, onI
     c.width = Math.ceil((x1 - x0 + pad * 2) * scale);
     c.height = Math.ceil((y1 - y0 + pad * 2) * scale);
     const g = c.getContext('2d');
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, c.width, c.height);
+    // fond transparent : le dessin prend la couleur de la page
     g.setTransform(scale, 0, 0, scale, (pad - x0) * scale, (pad - y0) * scale);
     drawAll(g, st.objs);
     const blob = await new Promise((r) => c.toBlob(r, 'image/png'));

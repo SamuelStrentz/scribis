@@ -1,6 +1,6 @@
 [package]
 name = "scribis"
-version = "1.9.4"
+version = "1.9.7"
 description = "Scribis — éditeur Markdown personnel"
 edition = "2021"
 publish = false

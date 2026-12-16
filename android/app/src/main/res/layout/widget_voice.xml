@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_blanc">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:paddingTop="16dp"
+        android:paddingBottom="6dp">
+        <ImageView
+            android:id="@+id/voice_icon"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:src="@drawable/ic_widget_mic"
+            android:contentDescription="Dictée" />
+        <TextView
+            android:id="@+id/voice_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingTop="4dp"
+            android:text="Dictée"
+            android:textSize="12sp"
+            android:textColor="#111111" />
+    </LinearLayout>
+
+    <include layout="@layout/widget_tab_include" />
+</FrameLayout>

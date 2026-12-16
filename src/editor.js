@@ -18,6 +18,10 @@ import { t } from './i18n.js';
 import { imageFramePlugin } from './imgframe.js';
 import { findMarksPlugin } from './findmarks.js';
 import { replyPlugin, replyTo, replyTarget } from './reply.js';
+import { tableClipPlugin } from './tableclip.js';
+import { shift, size } from '@floating-ui/dom';
+import { CHART_LANG, parseChart, serializeChart, renderChart } from './charts.js';
+import { openChartDialog } from './chart-dialog.js';
 import { hardbreakFilterNodes } from '@milkdown/kit/preset/commonmark';
 import {
   scribisMarkPlugins, stringifyHandlers, cycleTask, toggleNamedMark, setHighlight, activeMarks, HIGHLIGHTS,
@@ -38,6 +42,9 @@ const CANVAS_ICONS = {
   3: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="5" width="5.3" height="14" rx="1.3"/><rect x="9.35" y="5" width="5.3" height="14" rx="1.3"/><rect x="16.2" y="5" width="5.3" height="14" rx="1.3"/></svg>',
   4: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
 };
+const CHART_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1 1 9 3.5"/></svg>';
+const CHART_EDIT_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 13.5l.8-3.2L11 2.6a1.5 1.5 0 0 1 2.1 0l.3.3a1.5 1.5 0 0 1 0 2.1L5.7 12.7z"/><path d="M9.8 3.8l2.4 2.4"/></svg>';
+const CHART_DEL_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9"/></svg>';
 const DIAGRAM_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="5" rx="1"/><rect x="14" y="15" width="7" height="5" rx="1"/><path d="M6.5 9v4a2 2 0 0 0 2 2H14"/></svg>';
 
 export const helperKey = new PluginKey('scribis-helper');
@@ -82,6 +89,16 @@ export async function createEditor(o) {
       [Crepe.Feature.Placeholder]: { text: t('Commencez à écrire...'), mode: 'doc' },
       // Menu « / » : insertion de blocs (la poignée de glisser-déposer est masquée en CSS)
       [Crepe.Feature.BlockEdit]: {
+        // menu « / » : toujours dans l'écran (décalé si besoin, hauteur limitée à la place disponible)
+        slashMenu: { middleware: [
+          shift({ padding: 8 }),
+          size({
+            padding: 8,
+            apply({ availableHeight, elements }) {
+              elements.floating.style.setProperty('--slash-max-h', `${Math.max(160, Math.min(380, availableHeight - 52))}px`);
+            },
+          }),
+        ] },
         textGroup: {
           label: 'Texte',
           text: { label: 'Paragraphe' },
@@ -129,6 +146,15 @@ export async function createEditor(o) {
               commands.call(setBlockTypeCommand.key, { nodeType: codeBlockSchema.type(ctx), attrs: { language: 'mermaid' } });
             },
           });
+          builder.getGroup('advanced').addItem('chart', {
+            label: 'Graphique',
+            icon: CHART_ICON,
+            onRun: (ctx) => {
+              ctx.get(commandsCtx).call(clearTextInCurrentBlockCommand.key);
+              const v = ctx.get(editorViewCtx);
+              openChartDialog({ type: 'camembert', title: '', unit: '', series: [], rows: [] }, (spec) => insertChart(v, spec));
+            },
+          });
           const tb = builder.addGroup('tableau', 'Tableau');
           tb.addItem('table', {
             label: 'Tableau',
@@ -157,6 +183,9 @@ export async function createEditor(o) {
         previewOnlyByDefault: false,
         previewToggleText: (previewOnly) => t(previewOnly ? 'Modifier' : 'Masquer'),
         renderPreview: (language, content, apply) => {
+          if (language.toLowerCase() === CHART_LANG) {
+            return `<div class="chart-preview">${renderChart(parseChart(content))}<div class="chart-tools"><button class="chart-edit" type="button" title="${t('Modifier le graphique')}">${CHART_EDIT_ICON}</button><button class="chart-del" type="button" title="${t('Supprimer le graphique')}">${CHART_DEL_ICON}</button></div></div>`;
+          }
           if (language.toLowerCase() !== 'mermaid' || !content.trim()) return null;
           // File d'attente : les rendus s'appliquent dans l'ordre de frappe (le dernier gagne).
           mermaidQueue = mermaidQueue
@@ -329,6 +358,7 @@ export async function createEditor(o) {
   crepe.editor.use(helper)
     .use(findMarksPlugin)
     .use(replyPlugin)
+    .use(tableClipPlugin)
     .use(scribisMarkPlugins)
     .use(inlinePlugins)
     .use(layoutPlugins)
@@ -389,6 +419,15 @@ export async function createEditor(o) {
       document.body.classList.add('sel-dragging');
       window.addEventListener('mouseup', () => document.body.classList.remove('sel-dragging'), { once: true, capture: true });
     }
+  });
+  listen('click', (e) => {
+    const b = e.target.closest && e.target.closest('.chart-edit, .chart-del');
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const block = b.closest('.milkdown-code-block') || b;
+    if (b.classList.contains('chart-del')) deleteChartAt(getView(), block);
+    else editChartAt(getView(), block);
   });
   listen('contextmenu', (e) => {
     const view = getView();
@@ -454,6 +493,49 @@ export async function createEditor(o) {
 // Maj+Tab dans le texte : retire l'indentation (jusqu'à 4 espaces ou une tabulation)
 // juste avant le curseur, sinon en début de ligne. Listes, tableaux et code gardent leur propre comportement.
 /** Ajoute une image comme bloc : à la place d'un paragraphe vide, sinon juste après le bloc courant (sans couper la phrase). */
+/** Bloc « graphique » : remplace le paragraphe vide du curseur, sinon s'ajoute après le bloc (pos : après ce bloc-là) */
+export function insertChart(view, spec, pos = null) {
+  const { state } = view;
+  const node = state.schema.nodes.code_block.create({ language: CHART_LANG }, state.schema.text(serializeChart(spec)));
+  const tr = state.tr;
+  const { $from } = state.selection;
+  if (pos != null) tr.insert(pos, node);
+  else if ($from.depth >= 1 && $from.parent.isTextblock && !$from.parent.textContent.trim() && $from.parent.type.name !== 'code_block') tr.replaceWith($from.before(), $from.after(), node);
+  else if ($from.depth >= 1) tr.insert($from.after(1), node);
+  else tr.replaceSelectionWith(node);
+  view.dispatch(tr.scrollIntoView());
+}
+/** Position du bloc de code d'un graphique à partir de son élément affiché */
+function chartPos(view, dom) {
+  let pos;
+  try { pos = view.posAtDOM(dom, 0); } catch { return null; }
+  const $p = view.state.doc.resolve(pos);
+  for (let d = $p.depth; d >= 0; d--) if ($p.node(d).type.name === 'code_block') return $p.before(d);
+  const n = view.state.doc.nodeAt(pos);
+  if (n && n.type.name === 'code_block') return pos;
+  if ($p.nodeBefore && $p.nodeBefore.type.name === 'code_block') return pos - $p.nodeBefore.nodeSize;
+  return null;
+}
+export function deleteChartAt(view, dom) {
+  const at = chartPos(view, dom);
+  if (at == null) return;
+  const n = view.state.doc.nodeAt(at);
+  view.dispatch(view.state.tr.delete(at, at + n.nodeSize).scrollIntoView());
+  view.focus();
+}
+/** Modifier un graphique existant (icône crayon au survol) */
+export function editChartAt(view, dom) {
+  const at = chartPos(view, dom);
+  if (at == null) return;
+  const node = view.state.doc.nodeAt(at);
+  openChartDialog(parseChart(node.textContent), (spec) => {
+    const n = view.state.doc.nodeAt(at);
+    if (!n || n.type.name !== 'code_block') return;
+    const text = serializeChart(spec);
+    view.dispatch(view.state.tr.replaceWith(at + 1, at + n.nodeSize - 1, text ? view.state.schema.text(text) : []));
+  });
+}
+
 export function insertImageBlock(view, src, alt = '') {
   const { state } = view;
   const type = state.schema.nodes['image-block'] || state.schema.nodes.image;

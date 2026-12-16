@@ -7,6 +7,9 @@ import { CellSelection, TableMap, addColumn, removeColumn, removeRow } from '@mi
 import { evaluateGrid, isFormula, isTotalRow, colName, referencedCells, parseNumber } from './formulas.js';
 import { inlineText } from './inline.js';
 import { tableKey } from './tables.js';
+import { resolveTable } from './xrefs.js';
+import { CHART_LANG, chartFromGrid, serializeChart } from './charts.js';
+import { openChartDialog } from './chart-dialog.js';
 
 export const calcKey = new PluginKey('scribis-calc');
 
@@ -54,7 +57,7 @@ function decorate(state) {
     const anyFormula = grid.some((r) => r.some(isFormula));
     const total = hasTotalRow(table);
     if (!anyFormula && !total) return false;
-    const results = anyFormula ? evaluateGrid(grid) : new Map();
+    const results = anyFormula ? evaluateGrid(grid, { ext: resolveTable }) : new Map();
     const here = sel && sel.tablePos === tablePos ? sel : null;
     const editing = here && isFormula(grid[here.row][here.col]);
     if (editing) decos.push(Decoration.node(tablePos, tablePos + table.nodeSize, { class: 'fx-active' }));
@@ -81,7 +84,7 @@ function decorate(state) {
             const to = end - 2;
             decos.push(Decoration.widget(from, () => {
               const s = document.createElement('span');
-              s.className = res.error ? 'fx-val fx-err' : 'fx-val';
+              s.className = res.error === '#ATTENTE' ? 'fx-val fx-wait' : res.error ? 'fx-val fx-err' : 'fx-val';
               s.textContent = res.display;
               s.title = res.error ? errorHelp(res.error) : grid[r][c].trim();
               return s;
@@ -102,10 +105,11 @@ function decorate(state) {
 
 const errorHelp = (code) => ({
   '#DIV/0!': 'Division par zéro',
-  '#REF!': 'Cellule inexistante',
+  '#REF!': 'Cellule inexistante, ou note ou tableau introuvable',
   '#NOM?': 'Fonction inconnue',
   '#VALEUR!': 'Une valeur n’est pas un nombre',
   '#CYCLE!': 'La formule dépend d’elle-même',
+  '#ATTENTE': 'Lecture du tableau de l’autre note…',
 }[code] || 'Formule incorrecte');
 
 export const calcPlugin = $prose(() => new Plugin({
@@ -314,6 +318,34 @@ function targetRange(view, td) {
   return { r1: r, r2: r, c1: c, c2: c };
 }
 
+/** Plage sélectionnée (ou tout le tableau) -> graphique ajouté sous le tableau */
+function tableToChart(view, tablePos, rg) {
+  const table = view.state.doc.nodeAt(tablePos);
+  if (!table) return;
+  const g = tableGrid(table);
+  const res = evaluateGrid(g, { ext: resolveTable });
+  const val = (r, c) => {
+    const text = (g[r] && g[r][c]) ?? '';
+    if (!isFormula(text)) return text;
+    const x = res.get(`${r},${c}`);
+    return x && !x.error && x.value != null ? String(x.value) : '';
+  };
+  let { r1, r2, c1, c2 } = rg;
+  if (r1 === r2 && c1 === c2) { r1 = 0; r2 = g.length - 1; c1 = 0; c2 = Math.max(...g.map((x) => x.length)) - 1; } // une seule cellule : tout le tableau
+  if (hasTotalRow(table) && r2 === g.length - 1) r2--; // la ligne de total n'est pas une donnée
+  const cols = [];
+  if (c1 > 0) cols.push(0); // la 1re colonne donne les étiquettes
+  for (let c = c1; c <= c2; c++) cols.push(c);
+  const sub = [cols.map((c) => g[0][c] || '')];
+  for (let r = Math.max(1, r1); r <= r2; r++) sub.push(cols.map((c) => val(r, c)));
+  openChartDialog(chartFromGrid(sub, true), (spec) => {
+    const t2 = view.state.doc.nodeAt(tablePos);
+    if (!t2 || t2.type.name !== 'table') return;
+    const node = view.state.schema.nodes.code_block.create({ language: CHART_LANG }, view.state.schema.text(serializeChart(spec)));
+    view.dispatch(view.state.tr.insert(tablePos + t2.nodeSize, node).scrollIntoView());
+  });
+}
+
 /** Clic droit (ou appui long) dans une cellule. Renvoie true si le menu est affiché. */
 export function handleCellContextMenu(view, e) {
   const td = e.target.closest && e.target.closest('td, th');
@@ -358,6 +390,7 @@ export function handleCellContextMenu(view, e) {
     });
   }
   items.push('-');
+  items.push({ label: 'Transformer en graphique…', run: () => tableToChart(view, tablePos, rg) });
   items.push({ label: 'Fonctions des formules…', run: () => window.dispatchEvent(new CustomEvent('scribis-help', { detail: 'formulas' })) });
   showMenu(e.clientX, e.clientY, items);
   return true;
