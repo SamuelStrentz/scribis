@@ -24,7 +24,8 @@ import { createEditor, centerCaret, helperKey, insertImageBlock } from './editor
 import { setupSideSearch } from './sidesearch.js';
 import { setupRipple } from './ripple.js';
 import { t, setLang } from './i18n.js';
-import { isDarkTheme, applyThemeAttrs } from './themes.js';
+import { isDarkTheme, applyThemeAttrs, fillThemeSelect } from './themes.js';
+import { showCredits } from './credits.js';
 import { setXrefHost, onXrefLoaded } from './xrefs.js';
 import { showUpdateCard, isNewer } from './update-card.js';
 import { createSync } from './sync.js';
@@ -523,7 +524,10 @@ function explainFsError(e) {
   return human ? `${human}\n\nDétail technique : ${msg.replace(/^Error invoking remote method '[^']+': /, '')}` : msg;
 }
 
+/** Notes du coffre ouvertes pendant cette session : listées dans l'accueil, jamais écrites sur le disque */
+const privRecent = [];
 async function openPath(p) {
+  if (isVaultPath(p)) { const i = privRecent.indexOf(p); if (i >= 0) privRecent.splice(i, 1); privRecent.unshift(p); privRecent.length = Math.min(privRecent.length, 8); }
   if (p === doc.path) { hideHome(); return; }
   const open = tabs.find((t) => t.path === p);
   if (open) { await switchTab(open); return; }
@@ -1431,8 +1435,10 @@ async function showHome() {
   const list = await api.recentList();
   const box = $('home-list');
   box.innerHTML = '';
-  if (!list.length) box.innerHTML = '<p class="home-empty">Aucun document récent.</p>';
-  for (const f of list.slice(0, 12)) {
+  // fichiers récents rangés par espace : Public, Privé (coffre), Partagé (synchronisé)
+  const shared = spaces && spaces.shared;
+  const inShared = (p) => shared && (p === shared || p.startsWith(shared + (p.includes('\\') ? '\\' : '/')));
+  const item = (f) => {
     const b = document.createElement('button');
     b.className = 'home-item';
     const name = document.createElement('span');
@@ -1440,12 +1446,29 @@ async function showHome() {
     name.textContent = f.name;
     const meta = document.createElement('span');
     meta.className = 'home-meta';
-    meta.textContent = `${f.dir.split(/[\\/]/).slice(-2).join(' › ')} · ${fmtDate(f.mtime)}`;
-    meta.title = f.dir;
+    meta.textContent = [f.where, f.mtime ? fmtDate(f.mtime) : ''].filter(Boolean).join(' · ');
+    if (f.dir) meta.title = f.dir;
     b.append(name, meta);
     b.onclick = async () => { await openPath(f.path); if (doc.path === f.path) hideHome(); };
-    box.appendChild(b);
-  }
+    return b;
+  };
+  const group = (label, icon, files, empty) => {
+    if (!files.length && !empty) return;
+    const h = document.createElement('div');
+    h.className = 'home-group';
+    h.innerHTML = `${icon}<span>${t(label)}</span>`;
+    box.appendChild(h);
+    if (!files.length) { const p = document.createElement('p'); p.className = 'home-empty'; p.textContent = t(empty); box.appendChild(p); return; }
+    for (const f of files) box.appendChild(item(f));
+  };
+  const pub = [];
+  const shr = [];
+  for (const f of list.slice(0, 16)) (inShared(f.path) ? shr : pub).push({ ...f, where: f.dir.split(/[\\/]/).slice(-2).join(' › ') });
+  const v = spaces && spaces.vault;
+  const priv = v && v.unlocked ? privRecent.map((p) => ({ path: p, name: p.split('/').pop().replace(/\.[^.]+$/, ''), where: p.replace(/^vault:\/?/, '').split('/').slice(0, -1).join(' › ') })) : [];
+  group('Public', ICON_GLOBE, pub.slice(0, 10), list.length ? '' : 'Aucun document récent.');
+  group('Privé', ICON_LOCK, priv, v && v.exists ? (v.unlocked ? 'Aucune note du coffre ouverte depuis le démarrage.' : 'Coffre verrouillé.') : '');
+  group('Partagé', ICON_CLOUD, shr.slice(0, 10), '');
   const back = $('home-back');
   back.hidden = !doc.path;
   if (doc.path) back.textContent = `← Revenir à « ${fileName(doc.path).replace(/\.[^.]+$/, '')} »`;
@@ -1453,6 +1476,8 @@ async function showHome() {
   $('home').hidden = false;
 }
 $('home-back').onclick = () => { hideHome(); pmView()?.focus(); };
+// le logo ouvre la fenêtre de crédits
+document.querySelectorAll('.sb-brand, .home-brand').forEach((el) => { el.onclick = () => showCredits(__APP_VERSION__); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('home').hidden && doc.path) hideHome(); });
 // fichier supprimé pendant que l'accueil est affiché : la liste se met à jour
 const refreshHome = () => { if (!$('home').hidden) showHome(); };
@@ -1913,6 +1938,7 @@ function syncSettingsPanel() {
     seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
   });
   box.querySelectorAll('input[type="checkbox"][data-key]').forEach((c) => { c.checked = !!settings[c.dataset.key]; });
+  fillThemeSelect($('set-theme'), settings.theme || 'system', 'Suivre Windows');
   const v = spaces && spaces.vault;
   $('set-vault-state').textContent = !folder ? t('Aucun dossier ouvert') : !v || !v.exists ? t('Pas encore de coffre') : v.unlocked ? t('Coffre déverrouillé') : t('Coffre verrouillé');
   const btn = $('set-vault');
@@ -1951,6 +1977,11 @@ $('settings').querySelectorAll('.seg').forEach((seg) => {
     if (k === 'theme' && isDark() !== wasDark) await rebuildEditor();
     if (k === 'lang') await rebuildEditor(); // libellés de l'éditeur (texte indicatif, menus)
   });
+});
+$('set-theme').addEventListener('change', async (e) => {
+  const wasDark = isDark();
+  await setSetting({ theme: e.target.value });
+  if (isDark() !== wasDark) await rebuildEditor();
 });
 $('settings').querySelectorAll('input[type="checkbox"][data-key]').forEach((c) => {
   c.addEventListener('change', async () => {

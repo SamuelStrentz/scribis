@@ -46,6 +46,7 @@ public class ScribisDictation extends Activity {
     private String partial = "";
     private boolean finishing = false;
     private boolean saved = false;
+    private boolean formatted = false; // la reconnaissance met-elle sa propre ponctuation ?
     private TextView live;
     private TextView status;
     private ScrollView scroll;
@@ -124,8 +125,9 @@ public class ScribisDictation extends Activity {
         buttons.addView(done);
         card.addView(buttons);
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
-        lp.setMargins(dp(12), 0, dp(12), dp(28));
+        // au centre de l'écran, bien visible
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        lp.setMargins(dp(18), 0, dp(18), 0);
         back.addView(card, lp);
         setContentView(back);
         render();
@@ -153,11 +155,22 @@ public class ScribisDictation extends Activity {
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
+        // Android 13+ : ponctuation et majuscules ajoutées par la reconnaissance elle-même
+        if (Build.VERSION.SDK_INT >= 33) {
+            i.putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY);
+            i.putExtra(RecognizerIntent.EXTRA_HIDE_PARTIAL_TRAILING_PUNCTUATION, true);
+        }
         return i;
     }
     private void startListening() {
         if (rec == null) {
-            rec = SpeechRecognizer.createSpeechRecognizer(this);
+            // reconnaissance sur le téléphone quand elle existe (plus précise, ponctuation, sans réseau), sinon celle du système
+            boolean onDevice = false;
+            if (Build.VERSION.SDK_INT >= 33) {
+                try { onDevice = SpeechRecognizer.isOnDeviceRecognitionAvailable(this); } catch (Exception ignored) { onDevice = false; }
+            }
+            rec = onDevice ? SpeechRecognizer.createOnDeviceSpeechRecognizer(this) : SpeechRecognizer.createSpeechRecognizer(this);
+            formatted = onDevice || Build.VERSION.SDK_INT >= 33;
             rec.setRecognitionListener(new RecognitionListener() {
                 @Override public void onReadyForSpeech(Bundle b) { status.setText("J’écoute…"); }
                 @Override public void onBeginningOfSpeech() {}
@@ -202,8 +215,42 @@ public class ScribisDictation extends Activity {
     }
     private void append(String s) {
         if (TextUtils.isEmpty(s) || s.trim().isEmpty()) return;
-        if (text.length() > 0) text.append(' ');
-        text.append(s.trim());
+        String seg = punctuate(s.trim());
+        if (text.length() > 0 && !seg.startsWith("\n")) text.append(' ');
+        text.append(seg);
+    }
+
+    /**
+     * Ponctuation : commandes dites à voix haute (« virgule », « point », « à la ligne »…) toujours comprises ;
+     * si la reconnaissance ne ponctue pas elle-même, chaque phrase (pause) reçoit une majuscule et un point.
+     */
+    private String punctuate(String s) {
+        String r = " " + s + " ";
+        r = r.replaceAll("(?i)\\s+(nouveau paragraphe|à la ligne|a la ligne)\\s+", "\n\n");
+        r = r.replaceAll("(?i)\\s+point d'interrogation\\b", " ?");
+        r = r.replaceAll("(?i)\\s+point d'exclamation\\b", " !");
+        r = r.replaceAll("(?i)\\s+points de suspension\\b", "…");
+        r = r.replaceAll("(?i)\\s+deux points\\b", " :");
+        r = r.replaceAll("(?i)\\s+point virgule\\b", " ;");
+        r = r.replaceAll("(?i)\\s+virgule\\b", ",");
+        r = r.replaceAll("(?i)\\s+point final\\b", ".");
+        r = r.replaceAll("(?i)\\s+point\\s*$", ".");
+        r = r.replaceAll("[ \t]+\n", "\n").replaceAll("\n[ \t]+", "\n").trim();
+        if (r.isEmpty()) return r;
+        if (!formatted) {
+            r = Character.toUpperCase(r.charAt(0)) + r.substring(1);
+            if (!r.matches("(?s).*[.!?…:;,]$")) r = r + ".";
+        } else if (text.length() == 0 || text.toString().matches("(?s).*[.!?…]\\s*$")) {
+            r = Character.toUpperCase(r.charAt(0)) + r.substring(1);
+        }
+        // espace insécable à la française avant ? ! : ;
+        r = r.replaceAll("\\s*([?!:;])", "\u202F$1");
+        // après un point, une majuscule
+        StringBuilder b = new StringBuilder(r);
+        for (int k = 2; k < b.length(); k++) {
+            if (b.charAt(k - 1) == ' ' && ".!?…".indexOf(b.charAt(k - 2)) >= 0) b.setCharAt(k, Character.toUpperCase(b.charAt(k)));
+        }
+        return b.toString();
     }
     private void finishDictation() {
         if (finishing) return;
@@ -276,7 +323,7 @@ public class ScribisDictation extends Activity {
         File f = new File(dir, base + ".md");
         for (int n = 2; f.exists(); n++) f = new File(dir, base + "_" + n + ".md");
         String md = "# Note vocale du " + new SimpleDateFormat("dd/MM/yy 'à' HH:mm:ss", Locale.FRANCE).format(started) + "\n\n"
-            + Character.toUpperCase(body.charAt(0)) + body.substring(1) + "\n";
+            + Character.toUpperCase(body.charAt(0)) + body.substring(1).replaceAll("\n{3,}", "\n\n") + "\n";
         try (FileOutputStream out = new FileOutputStream(f)) { out.write(md.getBytes(StandardCharsets.UTF_8)); }
         // en tête des fichiers récents
         try {

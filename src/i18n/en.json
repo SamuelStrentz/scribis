@@ -803,5 +803,15 @@
   "Rechercher une mise à jour": "Check for updates",
   "Aucune mise à jour en attente": "No pending update",
   "Autorisez « Installer des applis inconnues » pour Scribis, puis revenez : la mise à jour continuera.": "Allow “Install unknown apps” for Scribis, then come back: the update will continue.",
-  "Confirmez l’installation dans la fenêtre d’Android.": "Confirm the installation in Android’s window."
+  "Confirmez l’installation dans la fenêtre d’Android.": "Confirm the installation in Android’s window.",
+  "Version": "Version",
+  "Tous droits réservés à Samuel Strentz et Noémie Hudry.": "All rights reserved to Samuel Strentz and Noémie Hudry.",
+  "Une application du groupe Isara": "An app by the Isara group",
+  "Isara fait des applications locales pour dépanner la vie des gens.": "Isara makes local apps that help people out in everyday life.",
+  "Général": "General",
+  "Sobres, clairs": "Minimal, light",
+  "Sobres, sombres": "Minimal, dark",
+  "Aucune note du coffre ouverte depuis le démarrage.": "No vault note opened since launch.",
+  "Supprimer l’image": "Delete image",
+  "Image supprimée": "Image deleted"
 }

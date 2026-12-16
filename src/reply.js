@@ -46,10 +46,11 @@ export function replyTarget(state, pos = state.selection.from) {
   if (!node || !node.content.size) return null;
   if (['table', 'image-block', 'image', 'hr', 'horizontal_rule'].includes(node.type.name)) return null;
   if (node.isTextblock && !node.textContent.trim()) return null;
+  if (isReplyQuote(node)) return null; // déjà une citation de réponse
   return { node, from: $p.before(1), to: $p.after(1) };
 }
 
-/** Ajoute, sous le bloc visé, la citation du bloc d'origine puis une ligne vide pour la réponse. */
+/** Transforme le bloc visé en citation (marquée ↩) et ouvre une ligne vide dessous pour la réponse. */
 export function replyTo(view, pos) {
   const { state } = view;
   const target = replyTarget(state, pos);
@@ -67,15 +68,15 @@ export function replyTo(view, pos) {
   }
   let quote;
   try { quote = blockquote.create(null, quoted); } catch { return false; }
-  const tr = state.tr;
-  const next = state.doc.resolve(target.to).nodeAfter;
-  const reuse = next && next.type.name === 'paragraph' && !next.content.size;
-  if (reuse) {
-    tr.insert(target.to, quote);
-    tr.setSelection(TextSelection.create(tr.doc, target.to + quote.nodeSize + 1));
+  // le bloc d'origine devient lui-même la citation (pas de doublon), la réponse s'écrit juste dessous
+  const tr = state.tr.replaceWith(target.from, target.to, quote);
+  const after = target.from + quote.nodeSize;
+  const next = tr.doc.resolve(after).nodeAfter;
+  if (next && next.type.name === 'paragraph' && !next.content.size) {
+    tr.setSelection(TextSelection.create(tr.doc, after + 1));
   } else {
-    tr.insert(target.to, [quote, paragraph.create()]);
-    tr.setSelection(TextSelection.create(tr.doc, target.to + quote.nodeSize + 1));
+    tr.insert(after, paragraph.create());
+    tr.setSelection(TextSelection.create(tr.doc, after + 1));
   }
   view.dispatch(tr.scrollIntoView());
   view.focus();

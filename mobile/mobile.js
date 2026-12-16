@@ -31,14 +31,15 @@ import { setupFind } from '../src/find.js';
 import { buildHtml, splitFrontMatter } from '../src/export.js';
 import { collectWidths, setupTableUi } from '../src/tables.js';
 import { setupLayoutUi } from '../src/layout.js';
-import { collectFrames, setupImageUi } from '../src/imgframe.js';
+import { collectFrames, setupImageUi, deleteImage } from '../src/imgframe.js';
 import { createNotes } from '../src/notes.js';
 import '../src/styles/notes.css';
 import * as vault from './vault.js';
 import { scanReview, shrinkImage, cropImage, insertText } from '../src/scan.js';
 import { openDrawing } from '../src/draw.js';
 import { replyTo } from '../src/reply.js';
-import { THEMES, isDarkTheme, applyThemeAttrs } from '../src/themes.js';
+import { isDarkTheme, applyThemeAttrs, fillThemeSelect } from '../src/themes.js';
+import { showCredits } from '../src/credits.js';
 import { setXrefHost, onXrefLoaded } from '../src/xrefs.js';
 import { showUpdateCard, isNewer } from '../src/update-card.js';
 import { codeLang, isOpenable, stripExt, extOf, extFamily, isText, sourceLangFor } from '../src/doctypes.js';
@@ -452,7 +453,10 @@ async function newFolder(dir = selectedDir || notesFolder()) {
 }
 
 function openPath(p) { return queue(() => openPathNow(p)); }
+/** Notes du coffre ouvertes pendant cette session : listées dans l'accueil, jamais écrites sur le disque */
+const privRecent = [];
 async function openPathNow(p) {
+  if (vault.isVault(p)) { const i = privRecent.indexOf(p); if (i >= 0) privRecent.splice(i, 1); privRecent.unshift(p); privRecent.length = Math.min(privRecent.length, 8); }
   widget.opened(p);
   const open = tabs.find((t) => t.path === p);
   if (open) { await switchTab(open); return; }
@@ -918,6 +922,31 @@ $('scrim').onclick = closeDrawer;
 $('dr-add').onclick = () => spaceAdd(selectedDir || notesFolder());
 $('dr-refresh').onclick = async () => { const b = $('dr-refresh'); b.classList.add('spin'); await refreshTree(); runSync(); setTimeout(() => b.classList.remove('spin'), 500); };
 $('dr-settings').onclick = () => openSettings();
+// le logo ouvre la fenêtre de crédits
+$('dr-logo').onclick = () => showCredits(__APP_VERSION__);
+document.querySelector('#home .home-brand').onclick = () => showCredits(__APP_VERSION__);
+// appui long sur une image : la supprimer (ou modifier le dessin)
+window.addEventListener('scribis-image-menu', (e) => {
+  const { block, drawing } = e.detail;
+  const v = pmView();
+  if (!v) return;
+  v.dom.blur();
+  sheet(`<div class="sheet-title">${tr('Image')}</div>
+    ${drawing ? `<button class="sheet-item" data-a="draw">✎&nbsp; ${tr('Modifier le dessin')}</button>` : ''}
+    <button class="sheet-item danger" data-a="del">🗑&nbsp; ${tr('Supprimer l’image')}</button>`);
+  $('sheet').querySelectorAll('[data-a]').forEach((b) => {
+    b.onclick = () => {
+      closeSheet();
+      if (b.dataset.a === 'del') { if (deleteImage(v, block)) { afterChange(); toast(tr('Image supprimée'), 2500); } }
+      if (b.dataset.a === 'draw') {
+        const img = block.querySelector('img[src]');
+        let src = img.getAttribute('src');
+        try { const pos = v.posAtDOM(block, 0); const n = v.state.doc.nodeAt(pos) || v.state.doc.nodeAt(pos - 1); if (n && n.attrs.src) src = n.attrs.src; } catch { /* attribut affiché */ }
+        window.dispatchEvent(new CustomEvent('scribis-draw-edit', { detail: { src, url: img.currentSrc || img.src } }));
+      }
+    };
+  });
+});
 $('btn-paste').onclick = () => clipboardEntry && copyEntry(clipboardEntry.path, clipboardEntry.isDir, selectedDir || notesFolder());
 $('title-wrap').onclick = renameCurrent;
 
@@ -926,7 +955,7 @@ $('title-wrap').onclick = renameCurrent;
 let swipe = null;
 window.addEventListener('touchstart', (e) => {
   const t = e.touches[0];
-  const blocked = e.touches.length > 1 || e.target.closest('table, .milkdown-code-block, .cm-editor, #toolbar, #findbar, #sheet, #modal, .tbl-layer, #file-tree .tree-item.pressed, .note-compose, .sticky');
+  const blocked = e.touches.length > 1 || e.target.closest('table, .milkdown-code-block, .cm-editor, #toolbar, #findbar, #sheet, #modal, .tbl-layer, #file-tree .tree-item.pressed, .note-compose, .sticky, .draw-page, .milkdown-image-block');
   swipe = blocked ? null : { x: t.clientX, y: t.clientY, open: body.classList.contains('drawer-open'), panel: body.classList.contains('panel-open'), at: Date.now() };
 }, { passive: true });
 window.addEventListener('touchend', (e) => {
@@ -1221,11 +1250,47 @@ async function shareHtml() {
 
 /* ---------- Menu ⋮ ---------- */
 function sheet(html) {
-  $('sheet').querySelector('.sheet-card').innerHTML = html;
+  const card = $('sheet').querySelector('.sheet-card');
+  card.innerHTML = html;
+  card.style.transform = '';
   $('sheet').hidden = false;
+  card.scrollTop = 0;
 }
 const closeSheet = () => { $('sheet').hidden = true; };
 $('sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+// La languette du haut se tire vers le bas pour fermer (comme partout ailleurs sur Android)
+{
+  const card = $('sheet').querySelector('.sheet-card');
+  let drag = null;
+  card.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    const r = card.getBoundingClientRect();
+    // depuis la languette (haut de la carte), ou n'importe où si la carte est tout en haut de son défilement
+    if (e.touches.length > 1 || e.target.closest('select, input, textarea')) return;
+    if (t.clientY - r.top > 44 && card.scrollTop > 0) return;
+    drag = { y: t.clientY, at: Date.now(), dy: 0, fromGrip: t.clientY - r.top <= 44 };
+  }, { passive: true });
+  card.addEventListener('touchmove', (e) => {
+    if (!drag) return;
+    const dy = e.touches[0].clientY - drag.y;
+    if (!drag.fromGrip && (card.scrollTop > 0 || dy < 0)) { drag = null; card.style.transform = ''; return; }
+    drag.dy = Math.max(0, dy);
+    card.style.transition = 'none';
+    card.style.transform = `translateY(${drag.dy}px)`;
+    if (drag.dy > 4 && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  const end = () => {
+    if (!drag) return;
+    const fast = drag.dy > 40 && Date.now() - drag.at < 250;
+    const shut = drag.dy > Math.min(140, card.offsetHeight * 0.3) || fast;
+    card.style.transition = 'transform 0.18s ease';
+    card.style.transform = shut ? 'translateY(100%)' : '';
+    drag = null;
+    if (shut) setTimeout(() => { closeSheet(); card.style.transform = ''; card.style.transition = ''; }, 180);
+  };
+  card.addEventListener('touchend', end);
+  card.addEventListener('touchcancel', end);
+}
 
 /* ---------- Page de dessin : ouverte comme un onglet, insérée dans la note en PNG (et modifiable ensuite) ---------- */
 let drawing = null; // { ctl, origin }
@@ -1376,15 +1441,12 @@ $('side-panel').addEventListener('click', (e) => {
 /* ---------- Paramètres (roue crantée du tiroir) ---------- */
 async function openSettings() {
   pmView()?.dom.blur();
-  const themes = [['system', 'Auto'], ['light', 'Clair'], ['dark', 'Sombre'], ['mono', 'Mono']];
-  const palettes = THEMES.filter((th) => th.palette);
   const langs = [['fr', 'Français'], ['en', 'English'], ['ja', '日本語']];
   const vs = await vault.status(notesFolder()).catch(() => ({ exists: false, unlocked: false }));
   sheet(`
     <div class="sheet-title">${tr('Paramètres')}</div>
     <div class="sheet-title">${tr('Thème')}</div>
-    <div class="sheet-seg">${themes.map(([k, l]) => `<button data-theme="${k}" class="${settings.theme === k ? 'on' : ''}">${tr(l)}</button>`).join('')}</div>
-    <div class="sheet-themes">${palettes.map((th) => `<button data-theme="${th.id}" class="${settings.theme === th.id ? 'on' : ''}" style="--tb:${th.bg};--ti:${th.ink}"><span class="th-chip">Aa</span>${tr(th.label)}</button>`).join('')}</div>
+    <div class="sheet-pad"><select id="set-theme" class="set-select"></select></div>
     <div class="sheet-title">${tr('Langue')}</div>
     <div class="sheet-seg no-i18n">${langs.map(([k, l]) => `<button data-lang="${k}" class="${(settings.lang || 'fr') === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div class="sheet-sep"></div>
@@ -1395,6 +1457,14 @@ async function openSettings() {
     <button class="sheet-item" data-a="update">⟳&nbsp; ${tr('Rechercher une mise à jour')}</button>
     <p class="sheet-hint">Scribis ${__APP_VERSION__}</p>`);
   const card = $('sheet');
+  fillThemeSelect(card.querySelector('#set-theme'), settings.theme || 'system', 'Auto', tr);
+  card.querySelector('#set-theme').onchange = async (e) => {
+    settings.theme = e.target.value;
+    saveSettings();
+    applyTheme();
+    if (mode === 'source') createSource($('source'), sourceText(), isDark(), afterChange, doc.code);
+    else await remount();
+  };
   card.querySelector('#set-titlelink').onchange = (e) => { settings.titleLink = e.target.checked; saveSettings(); };
   card.querySelectorAll('[data-a]').forEach((b) => {
     b.onclick = () => {
@@ -1412,16 +1482,6 @@ async function openSettings() {
       setLang(settings.lang);
       closeSheet();
       if (mode === 'visual') await remount();
-    };
-  });
-  card.querySelectorAll('[data-theme]').forEach((b) => {
-    b.onclick = async () => {
-      settings.theme = b.dataset.theme;
-      saveSettings();
-      applyTheme();
-      closeSheet();
-      if (mode === 'source') createSource($('source'), sourceText(), isDark(), afterChange, doc.code);
-      else await remount();
     };
   });
 }
@@ -1819,25 +1879,39 @@ async function showHome() {
   hideDrawing();
   closeDrawer();
   pmView()?.dom.blur();
-  const files = flatten(await walk(notesFolder())).sort((a, b) => b.mtime - a.mtime).slice(0, 20);
+  // récents rangés par espace : Public, Privé (coffre), Partagé (synchronisé)
+  const root = notesFolder();
+  const pub = flatten(await walk(root)).sort((a, b) => b.mtime - a.mtime).slice(0, 10);
+  const shr = (await fs.exists(sharedRoot())) ? flatten(await walk(sharedRoot())).sort((a, b) => b.mtime - a.mtime).slice(0, 10) : [];
+  const vs = await vault.status(root).catch(() => ({ exists: false, unlocked: false }));
   const box = $('home-list');
   box.innerHTML = '';
-  if (!files.length) box.innerHTML = '<p class="home-empty">Aucune note pour l’instant.</p>';
-  const root = notesFolder();
-  for (const f of files) {
+  const item = (path, sub, mtime) => {
     const b = document.createElement('button');
     b.className = 'home-item';
     const name = document.createElement('span');
     name.className = 'home-name';
-    name.textContent = noteName(f.path);
+    name.textContent = noteName(path);
     const meta = document.createElement('span');
     meta.className = 'home-meta';
-    const sub = fs.dirName(f.path).slice(root.length).replace(/^\//, '').replace(/\//g, ' › ');
-    meta.textContent = [sub, fmtDate(f.mtime)].filter(Boolean).join(' · ');
+    meta.textContent = [sub, mtime ? fmtDate(mtime) : ''].filter(Boolean).join(' · ');
     b.append(name, meta);
-    b.onclick = () => openPath(f.path);
-    box.appendChild(b);
-  }
+    b.onclick = () => openPath(path);
+    return b;
+  };
+  const group = (label, icon, items, empty) => {
+    if (!items.length && !empty) return;
+    const h = document.createElement('div');
+    h.className = 'home-group';
+    h.innerHTML = `${icon}<span>${tr(label)}</span>`;
+    box.appendChild(h);
+    if (!items.length) { const p = document.createElement('p'); p.className = 'home-empty'; p.textContent = tr(empty); box.appendChild(p); return; }
+    items.forEach((x) => box.appendChild(x));
+  };
+  const rel = (p, base) => fs.dirName(p).slice(base.length).replace(/^\//, '').replace(/\//g, ' › ');
+  group('Public', ICON_GLOBE, pub.map((f) => item(f.path, rel(f.path, root), f.mtime)), 'Aucune note pour l’instant.');
+  group('Privé', ICON_LOCK, vs.unlocked ? privRecent.map((p) => item(p, '', 0)) : [], vs.exists ? (vs.unlocked ? 'Aucune note du coffre ouverte depuis le démarrage.' : 'Coffre verrouillé.') : '');
+  group('Partagé', ICON_CLOUD, shr.map((f) => item(f.path, rel(f.path, sharedRoot()), f.mtime)), '');
   $('home').hidden = false;
   body.classList.add('home-open');
   $('home-version').textContent = `Version ${__APP_VERSION__}`;

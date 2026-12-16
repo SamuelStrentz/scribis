@@ -90,6 +90,15 @@ function posOfImage(view, el) {
   return found;
 }
 
+/** Supprime le bloc image (l'élément affiché) de la note */
+export function deleteImage(view, block) {
+  const pos = posOfImage(view, block);
+  if (pos == null) return false;
+  const node = view.state.doc.nodeAt(pos);
+  view.dispatch(view.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView());
+  return true;
+}
+
 export function setupImageUi({ scroller, getView, touch = false }) {
   const btn = document.createElement('button');
   btn.className = 'img-frame-btn';
@@ -115,6 +124,23 @@ export function setupImageUi({ scroller, getView, touch = false }) {
     const img = cur.querySelector('img[src]');
     window.dispatchEvent(new CustomEvent('scribis-draw-edit', { detail: { src: v.state.doc.nodeAt(pos).attrs.src, url: img ? img.currentSrc || img.src : '' } }));
   };
+  // corbeille : supprimer l'image
+  const del = document.createElement('button');
+  del.className = 'img-frame-btn img-del-btn';
+  del.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5V3h4v1.5M4 4.5l.7 9h6.6l.7-9"/></svg>';
+  del.title = t('Supprimer l’image');
+  del.tabIndex = -1;
+  del.hidden = true;
+  scroller.appendChild(del);
+  del.addEventListener('mousedown', (e) => e.preventDefault());
+  del.onclick = () => {
+    const v = getView();
+    if (!v || !cur) return;
+    closePop();
+    deleteImage(v, cur);
+    hideAll();
+  };
+  const hideAll = () => { btn.hidden = true; edit.hidden = true; del.hidden = true; };
   const isDrawing = (block) => {
     const img = block.querySelector('img[src]');
     return !!img && (img.getAttribute('alt') === 'Dessin' || /(^|\/)dessin-[^/]*\.png$/i.test(img.getAttribute('src') || ''));
@@ -131,9 +157,13 @@ export function setupImageUi({ scroller, getView, touch = false }) {
     btn.style.left = `${r.right - s.left - 34}px`;
     btn.style.top = `${r.top - s.top + scroller.scrollTop + 8}px`;
     btn.hidden = false;
-    edit.hidden = !isDrawing(block);
+    const drawing = isDrawing(block);
+    edit.hidden = !drawing;
     edit.style.left = `${r.right - s.left - 66}px`;
     edit.style.top = btn.style.top;
+    del.hidden = false;
+    del.style.left = `${r.right - s.left - (drawing ? 98 : 66)}px`;
+    del.style.top = btn.style.top;
     cur = block;
   };
   btn.addEventListener('mousedown', (e) => e.preventDefault());
@@ -179,19 +209,46 @@ export function setupImageUi({ scroller, getView, touch = false }) {
     const refresh = () => {
       const v = getView();
       const sel = v && v.state.selection;
-      if (!sel || !sel.node || sel.node.type.name !== 'image-block') { btn.hidden = true; edit.hidden = true; return; }
+      if (!sel || !sel.node || sel.node.type.name !== 'image-block') { hideAll(); return; }
       const dom = v.nodeDOM(sel.from);
-      if (dom) place(dom); else { btn.hidden = true; edit.hidden = true; }
+      if (dom) place(dom); else hideAll();
     };
     scroller.addEventListener('scroll', () => requestAnimationFrame(refresh), { passive: true });
+    // appui sur une image : pas de clavier ; appui long : menu de l'image (supprimer…)
+    let press = null;
+    scroller.addEventListener('touchstart', (e) => {
+      const block = e.target.closest && e.target.closest('.milkdown-image-block');
+      if (!block || !block.querySelector('img[src]') || e.touches.length > 1) return;
+      const t0 = e.touches[0];
+      press = { block, x: t0.clientX, y: t0.clientY, timer: setTimeout(() => {
+        press = null;
+        if (navigator.vibrate) navigator.vibrate(15);
+        window.dispatchEvent(new CustomEvent('scribis-image-menu', { detail: { block, drawing: isDrawing(block) } }));
+      }, 520) };
+    }, { passive: true });
+    const cancel = (e) => {
+      if (!press) return;
+      const t0 = e.changedTouches && e.changedTouches[0];
+      if (e.type === 'touchmove' && t0 && Math.hypot(t0.clientX - press.x, t0.clientY - press.y) < 10) return;
+      clearTimeout(press.timer);
+      press = null;
+    };
+    scroller.addEventListener('touchmove', cancel, { passive: true });
+    scroller.addEventListener('touchend', (e) => {
+      const wasTap = !!press;
+      cancel(e);
+      const block = e.target.closest && e.target.closest('.milkdown-image-block');
+      if (wasTap && block) setTimeout(() => { const v = getView(); if (v && v.state.selection.node) v.dom.blur(); refresh(); }, 30);
+    });
+    scroller.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.milkdown-image-block')) e.preventDefault(); });
     return { refresh: () => requestAnimationFrame(refresh) };
   }
   scroller.addEventListener('mousemove', (e) => {
-    if (e.target === btn || btn.contains(e.target) || e.target === edit || edit.contains(e.target)) return;
+    if ([btn, edit, del].some((x) => e.target === x || x.contains(e.target))) return;
     const block = e.target.closest && e.target.closest('.milkdown-image-block');
     if (block && block.querySelector('img[src]')) place(block);
-    else if (!pop) { btn.hidden = true; edit.hidden = true; }
+    else if (!pop) hideAll();
   });
-  scroller.addEventListener('mouseleave', () => { if (!pop) { btn.hidden = true; edit.hidden = true; } });
+  scroller.addEventListener('mouseleave', () => { if (!pop) hideAll(); });
   return { refresh: () => {} };
 }

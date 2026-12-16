@@ -24,3 +24,12 @@ export function applyThemeAttrs(theme) {
   if (theme === 'mono') root.dataset.mono = '1'; else delete root.dataset.mono;
   if (byId[theme] && byId[theme].palette) root.dataset.palette = theme; else delete root.dataset.palette;
 }
+
+/** Menu déroulant du thème (Paramètres) : thèmes de base, puis les thèmes sobres clairs et sombres */
+export function fillThemeSelect(sel, current, autoLabel = 'Auto', tr = (x) => x) {
+  if (!sel) return;
+  const opt = (th) => `<option value="${th.id}"${th.id === current ? ' selected' : ''}>${tr(th.id === 'system' ? autoLabel : th.label)}</option>`;
+  sel.innerHTML = `<optgroup label="${tr('Général')}">${THEMES.filter((th) => !th.palette).map(opt).join('')}</optgroup>`
+    + `<optgroup label="${tr('Sobres, clairs')}">${THEMES.filter((th) => th.palette && !th.dark).map(opt).join('')}</optgroup>`
+    + `<optgroup label="${tr('Sobres, sombres')}">${THEMES.filter((th) => th.palette && th.dark).map(opt).join('')}</optgroup>`;
+}

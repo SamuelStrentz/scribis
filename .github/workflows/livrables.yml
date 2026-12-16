@@ -1,0 +1,52 @@
+# Nettoie le dossier livrables à chaque envoi d'une nouvelle version :
+# il ne reste que l'installeur Windows, l'APK et latest.json de la dernière version (celle de package.json).
+name: Nettoyage des livrables
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'livrables/**'
+      - 'package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: livrables
+  cancel-in-progress: false
+
+jobs:
+  nettoyage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Supprimer les anciennes versions
+        run: |
+          set -e
+          version=$(node -p "require('./package.json').version")
+          echo "Dernière version : $version"
+          [ -d livrables ] || exit 0
+          # on ne supprime rien tant que les fichiers de la nouvelle version ne sont pas arrivés
+          if ! ls livrables/*"$version"* >/dev/null 2>&1; then
+            echo "Aucun livrable de la version $version : rien à nettoyer."
+            exit 0
+          fi
+          find livrables -maxdepth 1 -type f \
+            ! -name "Scribis-$version.exe" \
+            ! -name "Scribis-$version.apk" \
+            ! -name 'latest.json' \
+            -print -delete
+          # tout sous-dossier laissé par une ancienne version
+          find livrables -mindepth 1 -maxdepth 1 -type d -print -exec rm -rf {} +
+
+      - name: Enregistrer le nettoyage
+        run: |
+          if [ -z "$(git status --porcelain livrables)" ]; then echo "Déjà propre."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A livrables
+          git commit -m "Livrables : seules les versions $(node -p "require('./package.json').version") sont gardées [skip ci]"
+          git push

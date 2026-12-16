@@ -10,6 +10,24 @@
 - Piste : table des matières automatique et modèles de texte réutilisables
 - Piste : autres fichiers de code et fichiers .log en mode source coloré
 
+## 1.9.9 — 2026-12-16 — Crédits, accueil par espace et finitions mobiles
+### Nouveautés
+- Accueil : les fichiers récents sont rangés par espace, Public, Privé (notes du coffre ouvertes depuis le démarrage, jamais écrites sur le disque) et Partagé
+- Un clic sur le logo ouvre une petite fenêtre de crédits : tous droits réservés à Samuel Strentz et Noémie Hudry, application du groupe Isara
+- Paramètres : le thème se choisit dans une liste déroulante (Général, Sobres clairs, Sobres sombres)
+- Répondre à un paragraphe : le bloc d'origine devient lui-même la citation et la réponse s'écrit juste dessous (plus de doublon)
+- PC : une corbeille apparaît au survol d'une image pour la supprimer en un clic
+- Android : un appui long sur une image propose de la supprimer (ou de modifier le dessin)
+- Android : dans le menu de gauche, le logo, la synchro et les paramètres passent en bas
+- Dictée vocale : la fenêtre s'affiche au centre de l'écran
+- Dictée vocale : reconnaissance du téléphone utilisée quand elle existe, avec ponctuation et majuscules automatiques (Android 13 et plus), et commandes dites à voix haute comprises partout (« virgule », « point », « point d'interrogation », « à la ligne »…)
+- GitHub : un script supprime automatiquement les anciens fichiers du dossier livrables à chaque envoi, seule la dernière version reste
+
+### Correctifs
+- Android : toucher une image ne fait plus apparaître le clavier
+- Android : les panneaux du bas (bouton +, paramètres…) suivent le doigt et se ferment en les tirant vers le bas
+- Android : pas de changement de note par glissement gauche-droite sur une zone de dessin ou une image
+
 ## 1.9.8 — 2026-12-16 — Mises à jour automatiques
 ### Nouveautés
 - Au démarrage, Scribis compare sa version à la dernière publiée sur GitHub et propose la mise à jour dans une petite carte (nouveautés, « Mettre à jour » ou « Plus tard »)
