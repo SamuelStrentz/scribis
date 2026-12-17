@@ -10,6 +10,20 @@
 - Piste : table des matières automatique et modèles de texte réutilisables
 - Piste : autres fichiers de code et fichiers .log en mode source coloré
 
+## 2.0.0 — 2026-12-17 — Nouveau logo en verre et onglets fiables
+### Nouveautés
+- Nouveau logo : le même S, posé sur un carré effet verre liquide (application, raccourcis Windows, icône Android, crédits)
+- Crédits : logo du groupe Isara
+- PC : quand le dernier fichier est fermé, Scribis reste sur l'écran principal avec un petit texte discret pour créer ou ouvrir un fichier (plus de retour à l'accueil)
+
+### Correctifs
+- PC : après avoir fermé d'un clic à côté la question « Enregistrer les modifications ? », plus aucun bouton ne répondait (onglets bloqués, croix des onglets, fermeture de la fenêtre) ; la question reçoit maintenant « Annuler »
+- PC : une action qui échoue ou reste bloquée ne bloque plus les suivantes (changer d'onglet, fermer un onglet, menus)
+- PC : la fermeture de la fenêtre n'attend plus les autres actions
+- PC : après un aperçu PDF, l'export restait suspendu (erreur « destroy is not a function ») et bloquait tous les boutons ; l'aperçu se ferme désormais toujours proprement
+- PC : la roue des paramètres n'ouvre plus aussi les crédits (seuls le logo et le nom les ouvrent)
+- Crédits : le logo de Scribis n'a plus de cadre décalé autour
+
 ## 1.9.9 — 2026-12-16 — Crédits, accueil par espace et finitions mobiles
 ### Nouveautés
 - Accueil : les fichiers récents sont rangés par espace, Public, Privé (notes du coffre ouvertes depuis le démarrage, jamais écrites sur le disque) et Partagé

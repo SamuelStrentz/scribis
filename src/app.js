@@ -62,6 +62,17 @@ let doc = makeTab();
 const tabs = [doc];
 let folder = null;
 let busy = Promise.resolve();
+/** File d'attente des actions (onglets, menus…) : une action qui échoue ne bloque jamais les suivantes */
+function queue(fn) {
+  const run = busy.catch(() => {}).then(() => {
+    const work = Promise.resolve().then(fn);
+    // une action qui ne rend jamais la main (fenêtre restée ouverte, éditeur bloqué…) libère la file après 12 s
+    const guard = new Promise((resolve) => setTimeout(() => resolve('__timeout'), 12000));
+    return Promise.race([work, guard]).then((r) => { if (r === '__timeout') api.log?.('warn', 'Action trop longue : file des actions libérée'); return r; });
+  }).catch((e) => { console.error(e); try { api.log?.('error', `Action en erreur : ${(e && e.stack) || e}`); } catch { /* journal indisponible */ } });
+  busy = run;
+  return run;
+}
 // Écran partagé
 const PANE_ROLES = ['scroller', 'editor', 'page-header', 'page-footer', 'source'];
 const panes = [...document.querySelectorAll('.pane')].map((el, i) => ({ el, i, tab: null, crepe: null }));
@@ -230,7 +241,7 @@ function refreshDecorations() {
 }
 
 async function loadDocument(path, content, name = path) {
-  if (path) hideHome();
+  if (path) { hideHome(); setEmpty(false); }
   doc.code = sourceLangFor(name, content);
   if (doc.code) {
     // fichier de code (XML…) : toujours en mode source, coloré, enregistré tel quel
@@ -383,11 +394,12 @@ async function closeTab(tab = doc) {
     return true;
   }
   if (!tabs.length) {
+    // plus rien d'ouvert : on reste sur l'écran principal, vide, avec une invitation discrète
     const t = makeTab();
     tabs.push(t);
     doc = t;
     await loadDocument(null, '');
-    showHome();
+    setEmpty(true);
     return true;
   }
   await activate(tabs[Math.min(i, tabs.length - 1)]);
@@ -415,17 +427,17 @@ function renderTabs() {
     close.className = 'tab-close';
     close.title = 'Fermer (Ctrl+W)';
     close.textContent = '×';
-    close.onclick = (e) => { e.stopPropagation(); busy = busy.then(() => closeTab(t)); };
+    close.onclick = (e) => { e.stopPropagation(); queue(() => closeTab(t)); };
     el.append(name, close);
-    el.onclick = () => { busy = busy.then(() => switchTab(t)); };
-    el.onauxclick = (e) => { if (e.button === 1) { e.preventDefault(); busy = busy.then(() => closeTab(t)); } };
+    el.onclick = () => { queue(() => switchTab(t)); };
+    el.onauxclick = (e) => { if (e.button === 1) { e.preventDefault(); queue(() => closeTab(t)); } };
     strip.appendChild(el);
   }
   const add = document.createElement('button');
   add.className = 'tab-add';
   add.title = 'Nouveau document (Ctrl+N)';
   add.textContent = '+';
-  add.onclick = () => { busy = busy.then(() => newFile()); };
+  add.onclick = () => { queue(() => newFile()); };
   strip.appendChild(add);
   strip.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   $('tt-split').classList.toggle('on', split);
@@ -439,7 +451,7 @@ function watchOpenFiles() {
 const ownChanges = new Map();
 const markOwn = (p) => { if (p) ownChanges.set(p, Date.now()); };
 api.on('file:changed', (p) => {
-  busy = busy.then(async () => {
+  queue(async () => {
     const t = tabs.find((x) => x.path === p);
     if (!t) return;
     if (Date.now() - (ownChanges.get(p) || 0) < 5000) return;
@@ -500,7 +512,15 @@ async function newFile() {
   const dir = selectedDir && !isVaultPath(selectedDir) ? selectedDir : folder;
   await createIn('file', dir);
 }
+/** Écran principal sans document : l'éditeur est caché, seul un petit texte propose de créer ou d'ouvrir un fichier */
+function setEmpty(on) {
+  body.classList.toggle('no-doc', on);
+  $('empty-doc').hidden = !on;
+}
+$('empty-new').onclick = () => queue(async () => { setEmpty(false); await newFile(); });
+$('empty-open').onclick = async () => { const p = await api.openDialog(); if (p) await openPath(p); };
 async function newDoc() {
+  setEmpty(false);
   if (!isBlank(doc)) {
     await stashCurrent();
     const t = makeTab();
@@ -1153,7 +1173,8 @@ function askUnsaved(name) {
       </div>`;
     box.classList.add('form');
     box.hidden = false;
-    const done = (r) => { box.hidden = true; box.classList.remove('form'); window.removeEventListener('keydown', key, true); resolve(r); };
+    const done = (r) => { box._cancel = null; box.hidden = true; box.classList.remove('form'); window.removeEventListener('keydown', key, true); resolve(r); };
+    box._cancel = () => done('cancel'); // clic à côté, croix, Échap : la question reçoit toujours une réponse
     const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); done('cancel'); } if (e.key === 'Enter') { e.preventDefault(); done('save'); } };
     window.addEventListener('keydown', key, true);
     box.querySelectorAll('[data-r]').forEach((b) => { b.onclick = () => done(b.dataset.r); });
@@ -1177,7 +1198,8 @@ function formDialog(html, onSubmit) {
     box.classList.add('form');
     const form = box.querySelector('form');
     const err = box.querySelector('.form-error');
-    const finish = (v) => { box.hidden = true; box.classList.remove('form'); resolve(v); };
+    const finish = (v) => { box._cancel = null; box.hidden = true; box.classList.remove('form'); resolve(v); };
+    box._cancel = () => finish(false);
     box.querySelector('.modal-close').onclick = () => finish(false);
     form.querySelector('[data-cancel]')?.addEventListener('click', () => finish(false));
     form.onsubmit = async (e) => {
@@ -1477,7 +1499,8 @@ async function showHome() {
 }
 $('home-back').onclick = () => { hideHome(); pmView()?.focus(); };
 // le logo ouvre la fenêtre de crédits
-document.querySelectorAll('.sb-brand, .home-brand').forEach((el) => { el.onclick = () => showCredits(__APP_VERSION__); });
+// seuls le logo et le nom ouvrent les crédits (pas la roue des paramètres à côté)
+document.querySelectorAll('.sb-brand > img, .sb-brand > span, .home-brand').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); showCredits(__APP_VERSION__); }; });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('home').hidden && doc.path) hideHome(); });
 // fichier supprimé pendant que l'accueil est affiché : la liste se met à jour
 const refreshHome = () => { if (!$('home').hidden) showHome(); };
@@ -1487,7 +1510,7 @@ function hideHome() {
   body.classList.remove('home-open');
   $('home').hidden = true;
 }
-$('home-new').onclick = () => { busy = busy.then(() => newFile()); };
+$('home-new').onclick = () => { queue(() => newFile()); };
 $('home-open').onclick = async () => { const p = await api.openDialog(); if (p) { await openPath(p); if (doc.path === p) hideHome(); } };
 $('home-folder').onclick = async () => { await openFolder(); if (folder) hideHome(); };
 
@@ -1735,11 +1758,19 @@ function toast(msg, action, ms = 1800) {
 function hideToast() { $('toast').hidden = true; }
 
 function modal(html) {
-  $('modal').querySelector('.modal-body').innerHTML = html;
-  $('modal').hidden = false;
+  const box = $('modal');
+  if (box._cancel) box._cancel(); // une question restée ouverte reçoit « Annuler » avant d'être remplacée
+  box.querySelector('.modal-body').innerHTML = html;
+  box.hidden = false;
 }
-$('modal').addEventListener('click', (e) => { if (e.target.id === 'modal' || e.target.closest('.modal-close')) $('modal').hidden = true; });
-window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').hidden) $('modal').hidden = true; });
+/** Ferme la fenêtre : une question en attente (enregistrer ?, coffre…) reçoit « Annuler », sinon la file des actions resterait bloquée */
+function closeModal() {
+  const box = $('modal');
+  if (box._cancel) { box._cancel(); return; }
+  box.hidden = true;
+}
+$('modal').addEventListener('click', (e) => { if (e.target.id === 'modal' || e.target.closest('.modal-close')) closeModal(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').hidden) closeModal(); });
 
 /* ---------- Tableaux ---------- */
 for (const p of panes) {
@@ -1883,15 +1914,15 @@ async function closeSplit({ closeActive }) {
   pmView()?.focus();
 }
 for (const p of panes) {
-  const go = () => { if (split && p.i !== activePane) busy = busy.then(() => focusPane(p.i)); };
+  const go = () => { if (split && p.i !== activePane) queue(() => focusPane(p.i)); };
   p.el.addEventListener('pointerdown', go, true);
   p.el.addEventListener('focusin', go);
   p.el.querySelector('.pane-close')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    busy = busy.then(() => (p.i === activePane ? closeSplit({ closeActive: true }) : closeSplit({ closeActive: false })));
+    queue(() => (p.i === activePane ? closeSplit({ closeActive: true }) : closeSplit({ closeActive: false })));
   });
 }
-$('tt-split').onclick = () => { busy = busy.then(() => toggleSplit()); };
+$('tt-split').onclick = () => { queue(() => toggleSplit()); };
 
 /* ---------- Largeur de la page ---------- */
 $('tt-width').onclick = (e) => {
@@ -2276,7 +2307,11 @@ async function handleMenu(command, payload) {
     default:
   }
 }
-api.on('menu', (c, p) => { busy = busy.then(() => handleMenu(c, p)).catch((e) => console.error(e)); });
+api.on('menu', (c, p) => {
+  // fermer la fenêtre ne doit jamais attendre une autre action
+  if (c === 'app:close') { handleMenu(c, p).catch((e) => { console.error(e); api.confirmClose(); }); return; }
+  queue(() => handleMenu(c, p));
+});
 
 api.on('settings', async (s) => {
   const themeChanged = s.theme !== settings.theme;

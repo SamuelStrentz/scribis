@@ -133,4 +133,4 @@ L'APK se trouve ensuite dans `android\app\build\outputs\apk\debug\app-debug.apk`
 - La clé publique est recopiée par `maj.ps1` dans `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`).
 - Android : l'APK doit toujours être construit sur le même PC (même clé de signature Android), sinon Android refuse la mise à jour.
 - `.github/workflows/livrables.yml` : à chaque envoi sur `main`, GitHub supprime du dossier `livrables` tout ce qui n'est pas `Scribis-<version>.exe`, `Scribis-<version>.apk` ou `latest.json` (version lue dans `package.json`).
-- `src/credits.js` : fenêtre de crédits ouverte par le logo ; le logo Isara est le SVG `ISARA` en tête du fichier.
+- `src/credits.js` : fenêtre de crédits ouverte par le logo (logos dans `src/assets/logo.png` et `src/assets/isara.png`).

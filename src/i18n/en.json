@@ -813,5 +813,6 @@
   "Sobres, sombres": "Minimal, dark",
   "Aucune note du coffre ouverte depuis le démarrage.": "No vault note opened since launch.",
   "Supprimer l’image": "Delete image",
-  "Image supprimée": "Image deleted"
+  "Image supprimée": "Image deleted",
+  "Aucun fichier ouvert": "No file open"
 }

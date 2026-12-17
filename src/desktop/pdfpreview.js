@@ -17,7 +17,8 @@ async function lib() {
  */
 export async function previewPdf(bytes, name) {
   const { getDocument } = await lib();
-  const pdf = await getDocument({ data: bytes, isEvalSupported: false, disableFontFace: false }).promise;
+  const task = getDocument({ data: bytes, isEvalSupported: false, disableFontFace: false });
+  const pdf = await task.promise;
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'pdfv-back';
@@ -59,8 +60,12 @@ export async function previewPdf(bytes, name) {
       document.removeEventListener('keydown', key, true);
       token++;
       back.remove();
-      pdf.destroy();
-      resolve(v);
+      resolve(v); // d'abord la réponse : rien ne doit empêcher l'export (ni bloquer les autres actions)
+      // libère pdf.js ; selon la version, destroy() est sur le document ou sur la tâche de chargement
+      try {
+        const kill = (typeof pdf.destroy === 'function' && pdf.destroy()) || (typeof task.destroy === 'function' && task.destroy());
+        if (kill && kill.catch) kill.catch(() => {});
+      } catch { /* déjà libéré */ }
     };
     const key = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); }

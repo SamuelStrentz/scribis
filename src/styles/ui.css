@@ -906,7 +906,15 @@ body:has(#menubar:not(:empty)) #home { top: 31px; }
 .set-select:focus { outline: none; border-color: var(--accent); }
 .set-select option, .set-select optgroup { background: var(--bg); color: var(--text); }
 /* le logo ouvre les crédits */
-.sb-brand, .home-brand { cursor: pointer; }
+.sb-brand > img, .sb-brand > span, .home-brand { cursor: pointer; }
 /* Accueil : récents rangés par espace */
 .home-group { display: flex; align-items: center; gap: 7px; padding: 14px 10px 6px; color: var(--text-faint); font-size: 11px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--border); }
 .img-del-btn:hover { color: #cf222e !important; }
+/* Écran principal sans document ouvert */
+#empty-doc { position: absolute; inset: 40px 0 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--text-faint); font-size: 13.5px; pointer-events: none; z-index: 2; }
+#empty-doc[hidden] { display: none; }
+#empty-doc span { pointer-events: auto; }
+#empty-doc .link-btn { color: var(--accent); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+#empty-doc .link-btn:hover { text-decoration: underline; }
+body.no-doc #panes, body.no-doc #st-file, body.no-doc #st-count, body.no-doc #st-mode { visibility: hidden; }
+body.no-doc #tabstrip .tab { display: none; }
